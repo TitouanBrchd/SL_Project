@@ -21,13 +21,6 @@ It gives us 543 points :
 """
 
 
-class VideoNotOpen(Exception):
-    """ Used when a problem occurs during the opening of a video with cv2.VideoCapture. """
-    pass
-class ImageNotRead(Exception):
-    """ Used when a problem occurs during the opening of a frame in a video. """
-    pass
-
 # DATASET_DIR = pathlib.Path("/home/brochardtitouan/LS_project/data/ASL_Citizen")
 
 # VIDEOS_DIR = DATASET_DIR / "videos"
