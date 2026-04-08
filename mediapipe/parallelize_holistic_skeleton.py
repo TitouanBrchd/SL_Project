@@ -3,15 +3,11 @@ from argparse import ArgumentParser as parser
 from time import time
 from itertools import islice
 from csv import reader as csv_reader, writer as csv_writer
-from json import load as json_load, dump as json_dump
+from json import load as json_load, dump as json_dump, dumps as json_dumps
 from datetime import datetime as dt
 from cv2 import VideoCapture, CAP_PROP_FRAME_COUNT, cvtColor, COLOR_BGR2RGB
 from numpy import zeros as np_zeros, save as np_save, array as np_array
 from multiprocessing import Pool
-
-
-
-# from mediapipe import solutions as mp_solutions
 from os import cpu_count
 
 """ This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all keypoints without dealing with models. 
@@ -24,19 +20,7 @@ It gives us 543 points :
 
 """
 
-# DATASET_DIR = pathlib.Path("/home/brochardtitouan/LS_project/data/ASL_Citizen")
-
-# VIDEOS_DIR = DATASET_DIR / "videos"
-
-# LANDMARKS_DIR = DATASET_DIR / "landmarks"
-# LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
-
-# ALL_TABS_PATH = DATASET_DIR / "splits" / "all.csv" 
-# ALL_TABS_PATH = DATASET_DIR / "splits" / "HUG.csv" 
-
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
-
-# mp_holistic = mp_solutions.holistic
 
 
 def concatenate_csv_files(out_path:pathlib.Path, in_paths:list[pathlib.Path]):
@@ -91,8 +75,7 @@ def init() -> dict:
             "csv_file" : str(ALL_TABS_PATH),
             "iterations" : [
                 {"start_date" : dt.today().strftime(DATETIME_FORMAT), "current_row" : 2} # current row taking into account the header
-            ],
-            "issues" : {}}
+            ]}
     
     return iterations_summary
    
@@ -172,13 +155,19 @@ def process_single_video(row):
     
     return video_name, issues_on_video, npy_landmarks_saved
 
-def save_current_status(message:str, nb_videos_processes:int, iterations_summary:dict, idx_first_row:int, start_date:dt):
+def save_current_status(message:str, nb_videos_processes:int, iterations_summary:dict, idx_first_row:int, start_date:dt, issues_on_batch:dict):
     time_now = dt.today()
+
     print(f"\n\n{message} : row {idx_first_row + nb_videos_processes}."
         f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.\n\n")
+    
     iterations_summary["iterations"].append({"start_date" : time_now.strftime(DATETIME_FORMAT), "current_row" : idx_first_row + nb_videos_processes + 1})
+    
     with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
         json_dump(iterations_summary, ite_sum_file)
+
+    with open(ISSUES_LOG_PATH, 'a', encoding='utf-8') as issues_file:
+            issues_file.write(json_dumps(issues_on_batch) + '\n')
 
 def mute_mediapipe_worker():
     """ 
@@ -206,21 +195,24 @@ def run(iterations_summary:dict):
 
         # Jump the header and previous computed lines
         reader = islice(reader, idx_first_row - 1, None)
-
+        
+        issues_on_batch = {}
         nb_videos_processes = 0
-        nb_workers = max(1, cpu_count() - 15)
+        nb_workers = max(1, cpu_count() - 13)
         with Pool(processes=nb_workers, initializer=mute_mediapipe_worker) as pool:
             for video_name, issues_on_video, success in pool.imap_unordered(process_single_video, reader):
 
                 nb_videos_processes += 1
-                iterations_summary["issues"][video_name] = issues_on_video
+                issues_on_batch[video_name] = issues_on_video
                 
                 if not success:
-                    save_current_status(message=f"No landmarks saved with the video : {video_name}", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date)
-                
+                    save_current_status(message=f"No landmarks saved with the video : {video_name}", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date, issues_on_batch=issues_on_batch)
+                    issues_on_batch = {}
+
                 if nb_videos_processes % 50 == 0:
-                    save_current_status(message="50 rows more have been computed", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date)
-        
+                    save_current_status(message="50 rows more have been computed", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date, issues_on_batch=issues_on_batch)
+                    issues_on_batch = {}
+                    
     time_now = dt.today()
     print(f"END : row {idx_first_row + nb_videos_processes}."
         f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
@@ -246,7 +238,7 @@ def parse_arguments():
     return arg_parser.parse_args()
 
 def main():
-    global DATASET_DIR, VIDEOS_DIR, LANDMARKS_DIR, ALL_TABS_PATH, OUTPUT_SUMMARY_PATH
+    global DATASET_DIR, VIDEOS_DIR, LANDMARKS_DIR, ALL_TABS_PATH, OUTPUT_SUMMARY_PATH, ISSUES_LOG_PATH
 
     args = parse_arguments()
 
@@ -255,8 +247,8 @@ def main():
     ALL_TABS_PATH = DATASET_DIR / "splits" / args.split_file_name
     LANDMARKS_DIR = DATASET_DIR / "landmarks" / args.split_file_name[:-4]
     LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
-    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"mediapipe_iterations_summary-{args.split_file_name[:-4]}-.json" # TODO : recherche du nom
-
+    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"mediapipe_iterations_summary-{args.split_file_name[:-4]}.json" # TODO : recherche du nom
+    ISSUES_LOG_PATH = DATASET_DIR / f"mediapipe_issues-{args.split_file_name[:-4]}.jsonl"
 
     run(init())
 
