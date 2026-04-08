@@ -163,11 +163,12 @@ def run(iterations_summary:dict):
     with open(ALL_TABS_PATH, 'r', encoding='utf-8', newline='') as all_tabs_csv:
         reader = csv_reader(all_tabs_csv)
 
-        # Jump the header and previous computed lines
-        reader = islice(reader, idx_first_row, None)
+        # Previous computed lines, header included.
+        reader = islice(reader, idx_first_row - 1, None)
 
         # Loop on each video
         for idx_row, row in enumerate(reader, start=idx_first_row):
+            print(idx_row)
             video_name = row[1]
             video = VideoCapture(VIDEOS_DIR / video_name)
 
@@ -183,16 +184,16 @@ def run(iterations_summary:dict):
                 iterations_summary["issues"][video_name] = "video_not_open"
                 continue
 
-            if idx_row % 50 == 0:
+            if idx_row % 50 == 1:
                 time_now = dt.today()
-                print(f"50 rows more have been computed : row {idx_row}."
+                print(f"50 rows more have been computed : row {idx_row} including the header."
                     f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
                 iterations_summary["iterations"].append({"start_date" : time_now.strftime(DATETIME_FORMAT), "current_row" : idx_row+1})
                 with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
                     json_dump(iterations_summary, ite_sum_file)
 
         time_now = dt.today()
-        print(f"END : row {idx_row}."
+        print(f"END : row {idx_row} including the header."
             f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
         iterations_summary["iterations"].append({"start_date" : start_date.strftime(DATETIME_FORMAT), "current_row" : idx_row+1, "end_date" : time_now.strftime(DATETIME_FORMAT)})
         with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
