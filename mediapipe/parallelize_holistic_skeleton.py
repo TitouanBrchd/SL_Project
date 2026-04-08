@@ -161,23 +161,14 @@ def save_current_status(message:str, nb_videos_processes:int, iterations_summary
     print(f"\n\n{message} : row {idx_first_row + nb_videos_processes}."
         f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.\n\n")
     
-    iterations_summary["iterations"].append({"start_date" : time_now.strftime(DATETIME_FORMAT), "current_row" : idx_first_row + nb_videos_processes + 1})
-    
+    iterations_summary["iterations"][-1]["current_row"] = idx_first_row + nb_videos_processes
+
     with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
         json_dump(iterations_summary, ite_sum_file)
 
     with open(ISSUES_LOG_PATH, 'a', encoding='utf-8') as issues_file:
             issues_file.write(json_dumps(issues_on_batch) + '\n')
 
-def mute_mediapipe_worker():
-    """ 
-    Exécutée dès la création du processus.
-    """
-    import os
-    os.environ["GLOG_minloglevel"] = "2"
-    os.environ["GLOG_v"] = "-1"
-    os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-    os.environ["ABSL_MIN_LOG_LEVEL"] = "2"
 
 def run(iterations_summary:dict):
 
@@ -195,12 +186,13 @@ def run(iterations_summary:dict):
 
         # Jump the header and previous computed lines
         reader = islice(reader, idx_first_row - 1, None)
-        
+
         issues_on_batch = {}
         nb_videos_processes = 0
         nb_workers = max(1, cpu_count() - 13)
-        with Pool(processes=nb_workers, initializer=mute_mediapipe_worker) as pool:
-            for video_name, issues_on_video, success in pool.imap_unordered(process_single_video, reader):
+        with Pool(processes=nb_workers) as pool:
+
+            for video_name, issues_on_video, success in pool.imap(process_single_video, reader):
 
                 nb_videos_processes += 1
                 issues_on_batch[video_name] = issues_on_video
@@ -212,11 +204,11 @@ def run(iterations_summary:dict):
                 if nb_videos_processes % 50 == 0:
                     save_current_status(message="50 rows more have been computed", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date, issues_on_batch=issues_on_batch)
                     issues_on_batch = {}
-                    
+
     time_now = dt.today()
     print(f"END : row {idx_first_row + nb_videos_processes}."
         f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
-    iterations_summary["iterations"].append({"start_date" : start_date.strftime(DATETIME_FORMAT), "current_row" : idx_first_row + nb_videos_processes + 1, "end_date" : time_now.strftime(DATETIME_FORMAT)})
+    iterations_summary["iterations"].append({"start_date" : start_date.strftime(DATETIME_FORMAT), "current_row" : idx_first_row + nb_videos_processes, "end_date" : time_now.strftime(DATETIME_FORMAT)})
     with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
         json_dump(iterations_summary, ite_sum_file)
 
