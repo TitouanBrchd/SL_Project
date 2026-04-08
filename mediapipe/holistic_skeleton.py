@@ -161,6 +161,10 @@ def run(iterations_summary:dict):
     # Go where the last iteration ended
     last_iteration = iterations_summary["iterations"][-1]
     idx_first_row = last_iteration["current_row"]
+    if "end_date" in last_iteration.keys():
+        print("FILE ALREADY DONE : exiting..")
+        return
+
     start_date = dt.today()
 
     with open(ALL_TABS_PATH, 'r', encoding='utf-8', newline='') as all_tabs_csv:
@@ -197,7 +201,7 @@ def run(iterations_summary:dict):
         time_now = dt.today()
         print(f"END : row {idx_row}."
             f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
-        iterations_summary["iterations"].append({"start_date" : time_now.strftime(DATETIME_FORMAT), "current_row" : idx_row+1})
+        iterations_summary["iterations"].append({"start_date" : start_date.strftime(DATETIME_FORMAT), "current_row" : idx_row+1, "end_date" : time_now.strftime(DATETIME_FORMAT)})
         with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
             json_dump(iterations_summary, ite_sum_file)
 
