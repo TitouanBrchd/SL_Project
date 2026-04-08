@@ -205,12 +205,7 @@ def run(iterations_summary:dict):
                     save_current_status(message="50 rows more have been computed", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date, issues_on_batch=issues_on_batch)
                     issues_on_batch = {}
 
-    time_now = dt.today()
-    print(f"END : row {idx_first_row + nb_videos_processes}."
-        f"    at {time_now.strftime(DATETIME_FORMAT)} while starting at {start_date.strftime(DATETIME_FORMAT)}.")
-    iterations_summary["iterations"].append({"start_date" : start_date.strftime(DATETIME_FORMAT), "current_row" : idx_first_row + nb_videos_processes, "end_date" : time_now.strftime(DATETIME_FORMAT)})
-    with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
-        json_dump(iterations_summary, ite_sum_file)
+    save_current_status(message="END", nb_videos_processes=nb_videos_processes, iterations_summary=iterations_summary, idx_first_row=idx_first_row, start_date=start_date, issues_on_batch=issues_on_batch)
 
 
 
