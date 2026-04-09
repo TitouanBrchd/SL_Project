@@ -14,8 +14,8 @@ from multiprocessing import Pool
 
 """ This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all keypoints without dealing with models. 
 
-It gives us 543 points : 
-    - Pose : 33 points
+It gives us 535 points : 
+    - Pose : 25 points
     - Hand : 21 points (each)
     - Face Mesh : 468 points
 

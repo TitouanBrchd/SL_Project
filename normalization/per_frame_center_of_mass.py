@@ -1,28 +1,27 @@
 import unittest
 import numpy as np
 
-# DONE for every individual frame (every 543x2 matrix into the nb_framex543x2 matrix)
-# DONE calculate the center of mass of all visible landmarks
-# DONE substract this vector to coordinates
-# DONE scaling the coordinates : divide all new vectors by the highest norm of them
+# TODO : finir center_of_mass avec ref_landmarks
+# TODO : faire en sorte que ref_landmarks soit ':' par défaut
+# TODO : modifier les tests
+# 11,12,23,24 taking into account 0
 
+# TODO ajouter la documentation
 
-
-
-
-def get_center_of_mass(frame_matrix:np.ndarray,axis:int) -> np.ndarray:
+def get_center_of_mass(frame_matrix:np.ndarray, axis:int) -> np.ndarray:
     return np.mean(frame_matrix, axis=axis)
 
-def center_video_matrix(matrix:np.ndarray) -> np.ndarray:
-    return np.subtract(matrix, get_center_of_mass(matrix, axis=1)[:,np.newaxis,:])
+def center_video_matrix(matrix:np.ndarray, ref_landkarks:tuple[int]) -> np.ndarray:
+    ref_matrix = matrix[:,ref_landkarks,:]
+    return np.subtract(matrix, get_center_of_mass(ref_matrix, axis=1)[:,np.newaxis,:])
 
-def scale_video_matrix(matrix:np.ndarray) -> np.ndarray:
+def scale_video_matrix(matrix:np.ndarray, ref_landkarks:tuple[int]) -> np.ndarray:
     all_norms = np.linalg.norm(matrix, axis=2)
     frame_norms = np.max(all_norms, axis=1)
     return np.divide(matrix, frame_norms[:, np.newaxis, np.newaxis])
 
-def center_and_scale_video_matrix(matrix:np.ndarray) -> np.ndarray:
-    return scale_video_matrix(center_video_matrix(matrix))
+def center_and_scale_video_matrix(matrix:np.ndarray, ref_landkarks:tuple[int]) -> np.ndarray:
+    return scale_video_matrix(center_video_matrix(matrix, ref_landkarks=ref_landkarks), ref_landkarks=ref_landkarks)
 
 class TestGetCenterOfMass(unittest.TestCase):
     def test_get_center_of_mass_basic(self):
