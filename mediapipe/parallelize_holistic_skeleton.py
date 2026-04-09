@@ -1,14 +1,16 @@
 import pathlib
-from argparse import ArgumentParser as parser
-from time import time
+import argparse
+import time
+import csv
+import json
 from itertools import islice
-from csv import reader as csv_reader, writer as csv_writer
-from json import load as json_load, dump as json_dump, dumps as json_dumps
 from datetime import datetime as dt
-from cv2 import VideoCapture, CAP_PROP_FRAME_COUNT, cvtColor, COLOR_BGR2RGB
-from numpy import zeros as np_zeros, save as np_save, array as np_array
+
+import cv2
+import numpy as np
+import mediapipe as mp
+
 from multiprocessing import Pool
-from os import cpu_count
 
 """ This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all keypoints without dealing with models. 
 
@@ -27,12 +29,12 @@ def concatenate_csv_files(out_path:pathlib.Path, in_paths:list[pathlib.Path]):
 
     # Open the output file with a csv.writer
     with open(out_path, 'w', encoding='utf-8', newline='') as all_tabs_csv:
-        writer_all_tabs = csv_writer(all_tabs_csv)
+        writer_all_tabs = csv.writer(all_tabs_csv)
 
         # For every csv file to be concatenated, open it a csv.reader
         for i,tab_path in enumerate(in_paths):
             with open(tab_path, 'r', encoding='utf-8', newline='') as tab_csv:
-                reader_tab = csv_reader(tab_csv)
+                reader_tab = csv.reader(tab_csv)
 
                 # Add the header only for the first file, otherwise go to the next line
                 header = next(reader_tab)
@@ -65,7 +67,7 @@ def init() -> dict:
 
     if OUTPUT_SUMMARY_PATH.exists():
         with open(OUTPUT_SUMMARY_PATH) as ite_sum_file:
-            iterations_summary = json_load(ite_sum_file)
+            iterations_summary = json.load(ite_sum_file)
         
         print(f"A previous iteration has been launch on {dt.strptime(iterations_summary['iterations'][-1]['start_date'], DATETIME_FORMAT)} and stopped at row number {iterations_summary['iterations'][-1]['current_row']}.\n"
               f"It will start again at the next row.")
@@ -80,14 +82,13 @@ def init() -> dict:
     return iterations_summary
    
 
-def extract_mp_keypoints_from_video(video:VideoCapture) -> tuple[np_array, dict]:
+def extract_mp_keypoints_from_video(video:cv2.VideoCapture) -> tuple[np.array, dict]:
 
-    import mediapipe as mp
     mp_holistic = mp.solutions.holistic
 
     # Initialization
-    nb_frames = int(video.get(CAP_PROP_FRAME_COUNT))
-    landmarks_matrix = np_zeros((nb_frames, 535, 2))
+    nb_frames = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
+    landmarks_matrix = np.zeros((nb_frames, 535, 2))
 
     # Opening holistic mediapipe model
     with mp_holistic.Holistic(static_image_mode=False, model_complexity=2, refine_face_landmarks=False, min_detection_confidence=0.5, min_tracking_confidence=0.5) as holistic:
@@ -104,7 +105,7 @@ def extract_mp_keypoints_from_video(video:VideoCapture) -> tuple[np_array, dict]
                 issues_on_video[idx_frame] = []
 
                 # Launch model inference on the RGB frame
-                results = holistic.process(cvtColor(image, COLOR_BGR2RGB))
+                results = holistic.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
 
                 # Save all landmarks in the landmarks matrix
                 if results.pose_landmarks:
@@ -141,16 +142,16 @@ def extract_mp_keypoints_from_video(video:VideoCapture) -> tuple[np_array, dict]
 
 def process_single_video(row):
     video_name = row[1]
-    video = VideoCapture(VIDEOS_DIR / video_name)
+    video = cv2.VideoCapture(VIDEOS_DIR / video_name)
     issues_on_video = "VideoNotOpen"
     npy_landmarks_saved = False
 
     if video.isOpened() :
-        time_vdo = time()
+        time_vdo = time.time()
         keypoints_matrix, issues_on_video = extract_mp_keypoints_from_video(video=video)
-        print(f"time for {video_name} with {int(video.get(CAP_PROP_FRAME_COUNT))} frames : {time()-time_vdo}\n")
+        print(f"time for {video_name} with {int(video.get(cv2.CAP_PROP_FRAME_COUNT))} frames : {time.time()-time_vdo}\n")
         landmarks_name = video_name[:-4] + ".npy"
-        np_save(LANDMARKS_DIR/landmarks_name ,keypoints_matrix)
+        np.save(LANDMARKS_DIR/landmarks_name ,keypoints_matrix)
         npy_landmarks_saved = True
     
     return video_name, issues_on_video, npy_landmarks_saved
@@ -164,10 +165,10 @@ def save_current_status(message:str, nb_videos_processes:int, iterations_summary
     iterations_summary["iterations"][-1]["current_row"] = idx_first_row + nb_videos_processes
 
     with open(OUTPUT_SUMMARY_PATH, 'w') as ite_sum_file:
-        json_dump(iterations_summary, ite_sum_file)
+        json.dump(iterations_summary, ite_sum_file)
 
     with open(ISSUES_LOG_PATH, 'a', encoding='utf-8') as issues_file:
-            issues_file.write(json_dumps(issues_on_batch) + '\n')
+            issues_file.write(json.dumps(issues_on_batch) + '\n')
 
 
 def run(iterations_summary:dict, workers:int):
@@ -182,7 +183,7 @@ def run(iterations_summary:dict, workers:int):
     start_date = dt.today()
 
     with open(ALL_TABS_PATH, 'r', encoding='utf-8', newline='') as all_tabs_csv:
-        reader = csv_reader(all_tabs_csv)
+        reader = csv.reader(all_tabs_csv)
 
         # Jump the header and previous computed lines
         reader = islice(reader, idx_first_row - 1, None)
@@ -209,7 +210,7 @@ def run(iterations_summary:dict, workers:int):
 
 
 def parse_arguments():
-    arg_parser = parser(
+    arg_parser = argparse.ArgumentParser(
         description="Extract holistic MediaPipe keypoints and save them to .npy files."
     )
     arg_parser.add_argument(
