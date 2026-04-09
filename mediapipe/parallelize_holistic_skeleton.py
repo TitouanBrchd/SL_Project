@@ -170,7 +170,7 @@ def save_current_status(message:str, nb_videos_processes:int, iterations_summary
             issues_file.write(json_dumps(issues_on_batch) + '\n')
 
 
-def run(iterations_summary:dict):
+def run(iterations_summary:dict, workers:int):
 
     # Go where the last iteration ended
     last_iteration = iterations_summary["iterations"][-1]
@@ -189,8 +189,7 @@ def run(iterations_summary:dict):
 
         issues_on_batch = {}
         nb_videos_processes = 0
-        nb_workers = max(1, cpu_count() - 13)
-        with Pool(processes=nb_workers) as pool:
+        with Pool(processes=workers) as pool:
 
             for video_name, issues_on_video, success in pool.imap(process_single_video, reader):
 
@@ -221,6 +220,11 @@ def parse_arguments():
         "--split-file-name",
         help="Path to the split CSV file to process.",
     )
+    arg_parser.add_argument(
+        "--workers",
+        type=int,
+        help="Number of workers for parallelisation"
+    )
     
     return arg_parser.parse_args()
 
@@ -237,7 +241,7 @@ def main():
     OUTPUT_SUMMARY_PATH = DATASET_DIR / f"mediapipe_iterations_summary-{args.split_file_name[:-4]}.json" # TODO : recherche du nom
     ISSUES_LOG_PATH = DATASET_DIR / f"mediapipe_issues-{args.split_file_name[:-4]}.jsonl"
 
-    run(init())
+    run(init(), workers=args.workers)
 
 
 if __name__ == "__main__":
