@@ -12,4 +12,6 @@ wheels/
 # Mediapipe landmarks models
 *.task
 
+asup.*
 */asup.*
+*/*/asup.*

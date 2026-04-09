@@ -7,7 +7,7 @@ import numpy as np
 from datetime import datetime as dt
 from multiprocessing import Pool
 from functools import partial
-from normalization.per_frame_center_of_mass import center_and_scale_video_matrix
+from preprocessing.normalization.per_frame_center_of_mass import center_and_scale_video_matrix
 
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 
