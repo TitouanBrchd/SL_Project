@@ -12,6 +12,7 @@ from preprocessing.normalization.per_frame_center_of_mass import center_and_scal
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 
 # TODO vérifier si multithreading ne serait pas plus performant
+# TODO enregistrer dans un autre dir
 
 def init() -> dict:
 
@@ -46,10 +47,9 @@ def save_current_status(message:str, nb_files_procsesses:int, iterations_summary
 
 
 def process_single_npy(ref_landmarks:tuple[int], row):
-    input_file_name = row[1][:-4] + ".npy"
-    output_file_name = row[1][:-4] + "_cmnorm.npy"
-    landmarks_matrix = np.load(LANDMARKS_DIR/input_file_name)
-    np.save(LANDMARKS_DIR/output_file_name, center_and_scale_video_matrix(landmarks_matrix, ref_landkarks=ref_landmarks))
+    file_name = row[1][:-4] + ".npy"
+    landmarks_matrix = np.load(INPUT_LANDMARKS_DIR/file_name)
+    np.save(OUTPUT_LANDMARKS_DIR/file_name, center_and_scale_video_matrix(landmarks_matrix, ref_landkarks=ref_landmarks))
 
 
 def run(iterations_summary:dict, ref_landmarks:tuple[int], workers:int):
@@ -109,15 +109,16 @@ def parse_arguments():
     return arg_parser.parse_args()
 
 def main():
-    global DATASET_DIR, LANDMARKS_DIR, ALL_TABS_PATH, OUTPUT_SUMMARY_PATH
+    global DATASET_DIR, INPUT_LANDMARKS_DIR, OUTPUT_LANDMARKS_DIR, ALL_TABS_PATH, OUTPUT_SUMMARY_PATH
 
     args = parse_arguments()
     ref_landmarks = tuple(map(int, args.ref_landmarks.split(',')))
 
     DATASET_DIR = pathlib.Path(args.dataset_dir_path)
     ALL_TABS_PATH = DATASET_DIR / "splits" / args.split_file_name
-    LANDMARKS_DIR = DATASET_DIR / "landmarks" / args.split_file_name[:-4]
-    LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
+    INPUT_LANDMARKS_DIR = DATASET_DIR / "landmarks" / args.split_file_name[:-4]
+    OUTPUT_LANDMARKS_DIR = DATASET_DIR / "processed_landmarks" / args.split_file_name[:-4]
+    OUTPUT_LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
     OUTPUT_SUMMARY_PATH = DATASET_DIR / f"normalization_iterations_summary-{args.split_file_name[:-4]}.json" # TODO : recherche du nom
 
     run(init(), ref_landmarks=ref_landmarks, workers=args.workers)
