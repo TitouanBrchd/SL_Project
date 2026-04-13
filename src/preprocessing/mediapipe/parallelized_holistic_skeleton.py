@@ -1,4 +1,4 @@
-import pathlib
+from pathlib import Path
 import argparse
 import time
 import csv
@@ -25,7 +25,7 @@ It gives us 535 points :
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 
 
-def concatenate_csv_files(out_path:pathlib.Path, in_paths:list[pathlib.Path]):
+def concatenate_csv_files(out_path:Path, in_paths:list[Path]):
 
     # Open the output file with a csv.writer
     with open(out_path, 'w', encoding='utf-8', newline='') as all_tabs_csv:
@@ -150,7 +150,7 @@ def process_single_video(row):
         time_vdo = time.time()
         keypoints_matrix, issues_on_video = extract_mp_keypoints_from_video(video=video)
         print(f"time for {video_name} with {int(video.get(cv2.CAP_PROP_FRAME_COUNT))} frames : {time.time()-time_vdo}\n")
-        landmarks_name = video_name[:-4] + ".npy"
+        landmarks_name = Path(video_name).stem + ".npy"
         np.save(LANDMARKS_DIR/landmarks_name ,keypoints_matrix)
         npy_landmarks_saved = True
     
@@ -234,13 +234,13 @@ def main():
 
     args = parse_arguments()
 
-    DATASET_DIR = pathlib.Path(args.dataset_dir_path)
+    DATASET_DIR = Path(args.dataset_dir_path)
     VIDEOS_DIR = DATASET_DIR / "videos"
     ALL_TABS_PATH = DATASET_DIR / "splits" / args.split_file_name
-    LANDMARKS_DIR = DATASET_DIR / "landmarks" / args.split_file_name[:-4]
+    LANDMARKS_DIR = DATASET_DIR / "landmarks" / Path(args.split_file_name).stem
     LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
-    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"mediapipe_iterations_summary-{args.split_file_name[:-4]}.json" # TODO : recherche du nom
-    ISSUES_LOG_PATH = DATASET_DIR / f"mediapipe_issues-{args.split_file_name[:-4]}.jsonl"
+    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"mediapipe_iterations_summary-{Path(args.split_file_name).stem}.json" # TODO : recherche du nom
+    ISSUES_LOG_PATH = DATASET_DIR / f"mediapipe_issues-{Path(args.split_file_name).stem}.jsonl"
 
     run(init(), workers=args.workers)
 

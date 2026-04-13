@@ -2,7 +2,7 @@ from itertools import islice
 import csv
 import json
 import argparse
-import pathlib
+from pathlib import Path
 import numpy as np
 from datetime import datetime as dt
 from multiprocessing import Pool
@@ -47,7 +47,7 @@ def save_current_status(message:str, nb_files_procsesses:int, iterations_summary
 
 
 def process_single_npy(ref_landmarks:tuple[int], row):
-    file_name = row[1][:-4] + ".npy"
+    file_name = Path(row[1]).stem + ".npy"
     landmarks_matrix = np.load(INPUT_LANDMARKS_DIR/file_name)
     np.save(OUTPUT_LANDMARKS_DIR/file_name, center_and_scale_video_matrix(landmarks_matrix, ref_landkarks=ref_landmarks))
 
@@ -114,12 +114,12 @@ def main():
     args = parse_arguments()
     ref_landmarks = tuple(map(int, args.ref_landmarks.split(',')))
 
-    DATASET_DIR = pathlib.Path(args.dataset_dir_path)
+    DATASET_DIR = Path(args.dataset_dir_path)
     ALL_TABS_PATH = DATASET_DIR / "splits" / args.split_file_name
-    INPUT_LANDMARKS_DIR = DATASET_DIR / "landmarks" / args.split_file_name[:-4]
-    OUTPUT_LANDMARKS_DIR = DATASET_DIR / "processed_landmarks" / args.split_file_name[:-4]
+    INPUT_LANDMARKS_DIR = DATASET_DIR / "landmarks" / Path(args.split_file_name).stem
+    OUTPUT_LANDMARKS_DIR = DATASET_DIR / "processed_landmarks" / Path(args.split_file_name).stem
     OUTPUT_LANDMARKS_DIR.mkdir(parents=False, exist_ok=True)
-    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"normalization_iterations_summary-{args.split_file_name[:-4]}.json" # TODO : recherche du nom
+    OUTPUT_SUMMARY_PATH = DATASET_DIR / f"normalization_iterations_summary-{Path(args.split_file_name).stem}.json" # TODO : recherche du nom
 
     run(init(), ref_landmarks=ref_landmarks, workers=args.workers)
 
