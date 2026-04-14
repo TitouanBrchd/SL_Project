@@ -131,55 +131,37 @@ def extract_mp_keypoints_from_video(video:cv2.VideoCapture) -> tuple[np.array, d
     with mp_holistic.Holistic(static_image_mode=False, model_complexity=2, refine_face_landmarks=False, min_detection_confidence=0.5, min_tracking_confidence=0.5) as holistic:
         
         issues_on_video = {}
-
+        frame_has_any_hand = [] # used only to crop the video
         for idx_frame in range(nb_frames):
             ret, image = video.read()
 
             # Tries if the frame has been correctly red
             if not ret:
-                issues_on_video[idx_frame] = ["FrameNotOpen"]
+                issues_on_video[idx_frame] = [issue_code("FrameNotOpen")]
+                frame_has_any_hand.append(False)
             else:
-                issues_on_video[idx_frame] = []
-
                 # Launch model inference on the RGB frame
                 results = holistic.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+                frame_has_any_hand.append((results.left_hand_landmarks is not None) or (results.right_hand_landmarks is not None))
+                landmarks_matrix[idx_frame,:,:], issues_on_video[idx_frame] = process_mp_results(results)
 
-                # Save all landmarks in the landmarks matrix
-                if results.pose_landmarks:
-                    # Skip the points bellow the waist
-                    for i in range(25):
-                        landmarks_matrix[idx_frame, i, 0] = results.pose_landmarks.landmark[i].x
-                        landmarks_matrix[idx_frame, i, 1] = results.pose_landmarks.landmark[i].y
-                else:
-                    issues_on_video[idx_frame].append("NoPoseLandmarks")
-
-                if results.right_hand_landmarks:
-                    for i,landmark in enumerate(results.right_hand_landmarks.landmark):
-                        landmarks_matrix[idx_frame, 25 + i, 0] = landmark.x
-                        landmarks_matrix[idx_frame, 25 + i, 1] = landmark.y
-                else:
-                    issues_on_video[idx_frame].append("NoRightHandLandmarks")
-
-                if results.left_hand_landmarks:
-                    for i,landmark in enumerate(results.left_hand_landmarks.landmark):
-                        landmarks_matrix[idx_frame, 36 + i, 0] = landmark.x
-                        landmarks_matrix[idx_frame, 36 + i, 1] = landmark.y                
-                else:
-                    issues_on_video[idx_frame].append("NoLeftHandLandmarks")
-
-                if results.face_landmarks:
-                    for i,landmark in enumerate(results.face_landmarks.landmark):
-                        landmarks_matrix[idx_frame, 57 + i, 0] = landmark.x
-                        landmarks_matrix[idx_frame, 57 + i, 1] = landmark.y             
-                else:
-                    issues_on_video[idx_frame].append("NoFaceLandmarks")
+    # Cut useless part of the video (before first hand appears and after last hand disapears)
+    try:
+        first_idx_with_hand = frame_has_any_hand.index(True)
+        first_idx_matrix = max(first_idx_with_hand - 5, 0)
+        last_idx_with_hand = len(frame_has_any_hand) -1 - frame_has_any_hand[::-1].index(True) # .index gives the idx in the reversed list !
+        last_idx_matrix = min(last_idx_with_hand + 5, nb_frames - 1)
+    except ValueError as _:
+        first_idx_matrix = 0
+        last_idx_matrix = nb_frames - 1
+    landmarks_matrix = landmarks_matrix[first_idx_matrix:last_idx_matrix+1,:,:]
 
     return landmarks_matrix, issues_on_video
 
 def process_single_video(row):
     video_name = row[1]
     video = cv2.VideoCapture(VIDEOS_DIR / video_name)
-    issues_on_video = [issue_code("VideoNotOpen")]
+    issues_on_video = issue_code("VideoNotOpen")
     npy_landmarks_saved = False
 
     if video.isOpened() :
