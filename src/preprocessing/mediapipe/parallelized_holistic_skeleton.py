@@ -12,6 +12,8 @@ import mediapipe as mp
 
 from multiprocessing import Pool
 
+from issue_codes import issue_code
+
 """ This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all keypoints without dealing with models. 
 
 It gives us 535 points : 
@@ -80,7 +82,42 @@ def init() -> dict:
             ]}
     
     return iterations_summary
-   
+
+
+def process_mp_results(results):
+    frame_landmark_matrix = np.zeros((535, 2))
+    frame_issues = []
+    # Save all landmarks in the landmarks matrix
+    if results.pose_landmarks:
+        # Skip the points bellow the waist
+        for i in range(25):
+            frame_landmark_matrix[i, 0] = results.pose_landmarks.landmark[i].x
+            frame_landmark_matrix[i, 1] = results.pose_landmarks.landmark[i].y
+    else:
+        frame_issues.append(issue_code("NoPoseLandmarks"))
+
+    if results.right_hand_landmarks:
+        for i,landmark in enumerate(results.right_hand_landmarks.landmark):
+            frame_landmark_matrix[25 + i, 0] = landmark.x
+            frame_landmark_matrix[25 + i, 1] = landmark.y
+    else:
+        frame_issues.append(issue_code("NoRightHandLandmarks"))
+
+    if results.left_hand_landmarks:
+        for i,landmark in enumerate(results.left_hand_landmarks.landmark):
+            frame_landmark_matrix[36 + i, 0] = landmark.x
+            frame_landmark_matrix[36 + i, 1] = landmark.y                
+    else:
+        frame_issues.append(issue_code("NoLeftHandLandmarks"))
+
+    if results.face_landmarks:
+        for i,landmark in enumerate(results.face_landmarks.landmark):
+            frame_landmark_matrix[57 + i, 0] = landmark.x
+            frame_landmark_matrix[57 + i, 1] = landmark.y             
+    else:
+        frame_issues.append(issue_code("NoFaceLandmarks"))
+
+    return frame_landmark_matrix, frame_issues
 
 def extract_mp_keypoints_from_video(video:cv2.VideoCapture) -> tuple[np.array, dict]:
 
@@ -139,11 +176,10 @@ def extract_mp_keypoints_from_video(video:cv2.VideoCapture) -> tuple[np.array, d
 
     return landmarks_matrix, issues_on_video
 
-
 def process_single_video(row):
     video_name = row[1]
     video = cv2.VideoCapture(VIDEOS_DIR / video_name)
-    issues_on_video = "VideoNotOpen"
+    issues_on_video = [issue_code("VideoNotOpen")]
     npy_landmarks_saved = False
 
     if video.isOpened() :
