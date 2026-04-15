@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 import argparse
 import time
 import csv
@@ -12,9 +13,14 @@ import mediapipe as mp
 
 from multiprocessing import Pool
 
+# Ensure project root is importable when this script is run directly.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from issue_codes import issue_code
 
-""" This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all keypoints without dealing with models. 
+""" This version integrates the mediapipe.solutions.holistic which is an all in one way to extract all landmarks without dealing with models. 
 
 It gives us 535 points : 
     - Pose : 25 points
@@ -83,6 +89,16 @@ def init() -> dict:
     
     return iterations_summary
 
+def init_worker():
+    global worker_holistic
+
+    # Opening holistic mediapipe model
+    worker_holistic = mp.solutions.holistic.Holistic(static_image_mode=False,
+                                                     model_complexity=2,
+                                                     refine_face_landmarks=False,
+                                                     min_detection_confidence=0.5,
+                                                     min_tracking_confidence=0.5
+                                                     )
 
 def process_mp_results(results):
     frame_landmark_matrix = np.zeros((535, 2))
@@ -119,31 +135,28 @@ def process_mp_results(results):
 
     return frame_landmark_matrix, frame_issues
 
-def extract_mp_keypoints_from_video(video:cv2.VideoCapture) -> tuple[np.array, dict]:
-
-    mp_holistic = mp.solutions.holistic
+def extract_mp_landmarks_from_video(video:cv2.VideoCapture) -> tuple[np.array, dict]:
+    global worker_holistic
+    worker_holistic.reset()
 
     # Initialization
     nb_frames = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
     landmarks_matrix = np.zeros((nb_frames, 535, 2))
 
-    # Opening holistic mediapipe model
-    with mp_holistic.Holistic(static_image_mode=False, model_complexity=2, refine_face_landmarks=False, min_detection_confidence=0.5, min_tracking_confidence=0.5) as holistic:
-        
-        issues_on_video = {}
-        frame_has_any_hand = [] # used only to crop the video
-        for idx_frame in range(nb_frames):
-            ret, image = video.read()
+    issues_on_video = {}
+    frame_has_any_hand = [] # used only to crop the video
+    for idx_frame in range(nb_frames):
+        ret, image = video.read()
 
-            # Tries if the frame has been correctly red
-            if not ret:
-                issues_on_video[idx_frame] = [issue_code("FrameNotOpen")]
-                frame_has_any_hand.append(False)
-            else:
-                # Launch model inference on the RGB frame
-                results = holistic.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-                frame_has_any_hand.append((results.left_hand_landmarks is not None) or (results.right_hand_landmarks is not None))
-                landmarks_matrix[idx_frame,:,:], issues_on_video[idx_frame] = process_mp_results(results)
+        # Tries if the frame has been correctly red
+        if not ret:
+            issues_on_video[idx_frame] = [issue_code("FrameNotOpen")]
+            frame_has_any_hand.append(False)
+        else:
+            # Launch model inference on the RGB frame
+            results = worker_holistic.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+            frame_has_any_hand.append((results.left_hand_landmarks is not None) or (results.right_hand_landmarks is not None))
+            landmarks_matrix[idx_frame,:,:], issues_on_video[idx_frame] = process_mp_results(results)
 
     # Cut useless part of the video (before first hand appears and after last hand disapears)
     try:
@@ -166,10 +179,10 @@ def process_single_video(row):
 
     if video.isOpened() :
         time_vdo = time.time()
-        keypoints_matrix, issues_on_video = extract_mp_keypoints_from_video(video=video)
+        landmarks_matrix, issues_on_video = extract_mp_landmarks_from_video(video=video)
         print(f"time for {video_name} with {int(video.get(cv2.CAP_PROP_FRAME_COUNT))} frames : {time.time()-time_vdo}\n")
         landmarks_name = Path(video_name).stem + ".npy"
-        np.save(LANDMARKS_DIR/landmarks_name ,keypoints_matrix)
+        np.save(LANDMARKS_DIR/landmarks_name ,landmarks_matrix)
         npy_landmarks_saved = True
     
     return video_name, issues_on_video, npy_landmarks_saved
@@ -187,7 +200,6 @@ def save_current_status(message:str, nb_videos_processes:int, iterations_summary
 
     with open(ISSUES_LOG_PATH, 'a', encoding='utf-8') as issues_file:
             issues_file.write(json.dumps(issues_on_batch) + '\n')
-
 
 def run(iterations_summary:dict, workers:int):
 
@@ -208,8 +220,8 @@ def run(iterations_summary:dict, workers:int):
 
         issues_on_batch = {}
         nb_videos_processes = 0
-        with Pool(processes=workers) as pool:
-
+        with Pool(processes=workers, initializer=init_worker) as pool:
+            
             for video_name, issues_on_video, success in pool.imap(process_single_video, reader):
 
                 nb_videos_processes += 1
@@ -229,7 +241,7 @@ def run(iterations_summary:dict, workers:int):
 
 def parse_arguments():
     arg_parser = argparse.ArgumentParser(
-        description="Extract holistic MediaPipe keypoints and save them to .npy files."
+        description="Extract holistic MediaPipe landmarks and save them to .npy files."
     )
     arg_parser.add_argument(
         "--dataset-dir-path",

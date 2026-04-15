@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 
 # TODO commentaires
-# TODO reprendre chaque vidéo et supprimer début et fin
 
 class ISLRDataset(Dataset):
     def __init__(self, split_file:Path, label_mapping:Path, landmarks_dir:Path, is_training:bool = False, augmentation_prob:float = 0.5, dropout_prob:float = 0.1, noise_std:float = 0.01):
