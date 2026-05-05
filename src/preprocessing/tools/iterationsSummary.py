@@ -25,15 +25,15 @@ class IterationsSummary():
             self.iterations_summary = {
                 "csv_file" : str(self.split_path),
                 "iterations" : [
-                    {"start_time" : dt.today().strftime(DATETIME_FORMAT), "current_row" : 2} # current row taking into account the header
+                    {"start_time" : dt.today().strftime(DATETIME_FORMAT), "start_row": 1, "current_row" : 1} # current row taking into account the header
                 ]}        
     @property
     def last_iteration(self):
         return self.iterations_summary["iterations"][-1]
     @property
-    def idx_first_row(self):
-        return self.last_iteration["current_row"]
-    
+    def idx_start_row(self):
+        return self.last_iteration["start_row"]
+
 
 
     def save_status(self, iteration: dict, issues_on_batch:dict = None, append: bool = False):
@@ -51,16 +51,19 @@ class IterationsSummary():
                 f.write(json.dumps(issues_on_batch) + '\n')
 
     # TODO vérifier que start_time n'est pas bêtement dans iterations summary
-    def save_current_status(self, nb_files_processes: int, issues_on_batch: dict = None):
-        iteration = {"start_time" : self.last_iteration["start_time"], "current_row" : self.idx_first_row + nb_files_processes}
+    def save_current_status(self, nb_files_processed: int, issues_on_batch: dict = None):
+        iteration = self.last_iteration
+        iteration["current_row"] = iteration["start_row"] + nb_files_processed
         self.save_status(iteration=iteration, issues_on_batch=issues_on_batch, append=False)
     
-    def save_new_status(self, nb_files_processes: int, start_time: dt, issues_on_batch: dict = None):
-        iteration = {"start_time" : start_time.strftime(DATETIME_FORMAT), "current_row" : self.idx_first_row + nb_files_processes}
-        self.save_status(iteration=iteration, issues_on_batch=issues_on_batch, append=True)
+    def save_new_status(self, start_time: dt):
+        iteration = {"start_time" : start_time.strftime(DATETIME_FORMAT), "start_row" : self.last_iteration["current_row"], "current_row" : self.last_iteration["current_row"]}
+        self.save_status(iteration=iteration, issues_on_batch={}, append=True)
 
-    def save_last_status(self, nb_files_processes: int, issues_on_batch: dict = None):
-        iteration = {"start_time" : self.last_iteration["start_time"], "current_row" : self.idx_first_row + nb_files_processes, "end_time":dt.today().strftime(DATETIME_FORMAT)}
+    def save_last_status(self, nb_files_processed: int, issues_on_batch: dict = None):
+        iteration = self.last_iteration
+        iteration["current_row"] = iteration["start_row"] + nb_files_processed
+        iteration["end_time"] = dt.today().strftime(DATETIME_FORMAT)
         self.save_status(iteration=iteration, issues_on_batch=issues_on_batch, append=False)
     
     def is_split_ended(self):

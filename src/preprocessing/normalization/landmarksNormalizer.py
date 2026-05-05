@@ -39,14 +39,14 @@ class LandmarksNormalizer():
 
         # TODO vérifier toute cette histoire d'itérations : en particuliers pour start_time dans le cas ou c'est pas la première itérations mais qu'on a relancé le script un autre jour
         if self.norm_iterations_summary.is_resume:
-            self.norm_iterations_summary.save_new_status(nb_videos_processes=0, issues_on_batch={}, start_time=dt.today())
+            self.norm_iterations_summary.save_new_status(start_time=dt.today())
             self.norm_iterations_summary.is_resume = False
 
         with open(self.config.split_file_path, 'r', encoding='utf-8', newline='') as split_csv:
             reader = csv.reader(split_csv)
 
             # Jump the header and previous computed lines
-            reader = islice(reader, self.norm_iterations_summary.idx_first_row - 1, None) # "None" means until the end of the file
+            reader = islice(reader, self.norm_iterations_summary.idx_start_row, None) # "None" means until the end of the file
             output_landmarks_dir = self.config.processed_landmarks_dir
             tasks = ((row[1], self.ref_landmarks, self.config.landmarks_dir, output_landmarks_dir, normalization_func) for row in reader)
 
@@ -57,7 +57,7 @@ class LandmarksNormalizer():
                     # TODO est-ce que nb_files_processes est partagé ? Est ce que le status incluera les autres sans un join() ?
                     nb_files_processes += 1
                 
-                    if nb_files_processes % 5 == 0:
-                        self.norm_iterations_summary.save_current_status(nb_files_processes=nb_files_processes)
+                    if nb_files_processes % 50 == 0:
+                        self.norm_iterations_summary.save_current_status(nb_files_processed=nb_files_processes)
 
-        self.norm_iterations_summary.save_last_status(nb_files_processes=nb_files_processes)
+        self.norm_iterations_summary.save_last_status(nb_files_processed=nb_files_processes)

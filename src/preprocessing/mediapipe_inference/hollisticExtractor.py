@@ -129,14 +129,13 @@ class HollisticExtractor():
 
         # TODO vérifier toute cette histoire d'itérations : en particuliers pour start_time dans le cas ou c'est pas la première itérations mais qu'on a relancé le script un autre jour
         if self.mp_iterations_summary.is_resume:
-            self.mp_iterations_summary.save_new_status(nb_files_processes=0, issues_on_batch={}, start_time=dt.today())
+            self.mp_iterations_summary.save_new_status(start_time=dt.today())
             self.mp_iterations_summary.is_resume = False
 
         with open(self.config.split_file_path, 'r', encoding='utf-8', newline='') as split_csv:
             reader = csv.reader(split_csv)
-
             # Jump the header and previous computed lines
-            reader = islice(reader, self.mp_iterations_summary.idx_first_row - 1, None) # "None" means until the end of the file
+            reader = islice(reader, self.mp_iterations_summary.idx_start_row, None) # "None" means until the end of the file
             tasks = ((row[1], self.config.videos_dir, self.config.landmarks_dir) for row in reader)
 
             issues_on_batch = {}
@@ -148,11 +147,11 @@ class HollisticExtractor():
                     issues_on_batch[video_name] = issues_on_video
                     
                     if not success:
-                        self.mp_iterations_summary.save_current_status(issues_on_batch=issues_on_batch, nb_files_processes=nb_videos_processes)
+                        self.mp_iterations_summary.save_current_status(issues_on_batch=issues_on_batch, nb_files_processed=nb_videos_processes)
                         raise Exception(f"landmarks matrix for video : {video_name} could not be saved.")
 
-                    if nb_videos_processes % 5 == 0:
-                        self.mp_iterations_summary.save_current_status(nb_files_processes=nb_videos_processes, issues_on_batch=issues_on_batch)
+                    if nb_videos_processes % 50 == 0:
+                        self.mp_iterations_summary.save_current_status(nb_files_processed=nb_videos_processes, issues_on_batch=issues_on_batch)
                         issues_on_batch = {}
 
         self.mp_iterations_summary.save_last_status(nb_files_processes=nb_videos_processes, issues_on_batch=issues_on_batch)
