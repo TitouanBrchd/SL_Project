@@ -2,6 +2,7 @@ import json
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
+from torch.nn.utils.rnn import pad_sequence
 from pathlib import Path
 import numpy as np
 
@@ -46,7 +47,6 @@ class ISLRDataset(Dataset):
             landmarks = landmarks * drop_mask.unsqueeze(1).unsqueeze(2)
             
         return landmarks
-    
 
     def __getitem__(self, idx):
         s = self.samples[idx]
@@ -60,4 +60,17 @@ class ISLRDataset(Dataset):
         label = torch.tensor(label, dtype=torch.int16)
 
         return landmarks, label
+    
+    @staticmethod
+    def collate_fn(batch:list[tuple]):
+        """ This function takes a batch of tuples (sequence, label) from a DataLoader, and then pad all sequences to a same lenght """
+        sequences = [item[0] for item in batch]
+        labels = [item[1] for item in batch]
+
+        lengths = torch.tensor([len(s) for s in sequences])
+
+        padded_sequences = pad_sequence(sequences=sequences, batch_first=True, padding_value=0.0)
+
+        return padded_sequences, lengths, torch.tensor(labels)
+
 
