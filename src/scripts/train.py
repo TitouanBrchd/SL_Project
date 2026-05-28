@@ -1,0 +1,255 @@
+import argparse
+import datetime as dt
+from os import mkdir
+from pathlib import Path
+
+from models.tools.trainingConfig import TrainingConfig
+import torch
+from torch.utils.data import DataLoader, Subset
+from torch.utils.tensorboard import SummaryWriter
+from models.iSLRBiLSTM import ISLRBiLSTM
+from data_loading.dataset import ISLRDataset
+
+DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+
+
+def parse_arguments():
+    arg_parser = argparse.ArgumentParser(
+        description="Launch training."
+    )
+    arg_parser.add_argument(
+        "--model_name",
+        help="Name of the model to train. Used for output file naming."
+    )
+    arg_parser.add_argument(
+        "--runs-dir-path",
+        help="Path to the dataset root directory.",
+    )
+    arg_parser.add_argument(
+        "--dataset-dir-path",
+        help="Path to the dataset root directory.",
+    )
+    arg_parser.add_argument(
+        "--training_split-file-name",
+        help="Path to the training split CSV file.",
+    )
+    arg_parser.add_argument(
+        "--validation_split-file-name",
+        help="Path to the validation split CSV file.",
+    )
+    arg_parser.add_argument(
+        "--CPU_workers",
+        type=int,
+        help="Number of workers for mediapipe extraction"
+    )
+    arg_parser.add_argument(
+        "--learning-rate",
+        type=float,
+        help="Learning rate for the optimizer."
+    )
+    arg_parser.add_argument(
+        "--batch-size",
+        type=int,
+        help="Batch size for training."
+    )
+    arg_parser.add_argument(
+        "--num-epochs",
+        type=int,
+        help="Number of training epochs."
+    )
+    arg_parser.add_argument(
+        "--augmentation-prob",
+        type=float,
+        help="Probability of data augmentation."
+    )
+    arg_parser.add_argument(
+        "--dropout-prob",
+        type=float,
+        help="Dropout probability."
+    )
+    arg_parser.add_argument(
+        "--noise-std",
+        type=float,
+        help="Standard deviation for noise."
+    )
+    arg_parser.add_argument(
+        "--label-mapping",
+        type=str,
+        help="Link between labels name and their id."
+    )
+    arg_parser.add_argument(
+        "--debugging-subset",
+        action="store_true",
+        help="Useful to verify if the choice of parameters is correct."
+    )
+
+    args = arg_parser.parse_args()
+    return args
+
+def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
+    """Create the dataloaders for the ISLR dataset.
+
+    This function builds the loaders used for training and validation.
+
+    Args:
+        config (TrainingConfig): Configuration object containing dataset paths,
+            batch size, augmentation parameters, and loader settings.
+        training_subset (bool, optional): If True, return a small subset of the
+            training dataset for quick debugging. The subset includes the first
+            `config.batch_size * 2` samples. Defaults to False.
+
+    Returns:
+        tuple:
+            - If `training_subset` is False:
+              (training_loader, validation_loader)
+            - If `training_subset` is True:
+              (training_subset, None)
+
+    Notes:
+        The training dataset is created with augmentation and noise settings.
+        The validation dataset is created without training-specific augmentation.
+    """
+    training_set =  ISLRDataset(split_file=config.training_split_file_path,
+                                label_mapping=config.label_mapping_path,
+                                processed_landmarks_dir=config.processed_landmarks_dir,
+                                augmentation_prob=config.augmentation_prob,
+                                noise_std=config.noise_std,
+                                is_training=True)
+
+    if training_subset:
+        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size), None
+    
+
+    training_loader = DataLoader(dataset=training_set, 
+                                    batch_size=config.batch_size, 
+                                    shuffle=True,
+                                    num_workers=config.CPU_workers,
+                                    collate_fn=training_set.collate_fn)
+    
+    validation_set = ISLRDataset(split_file=config.validation_split_file_path,
+                                 label_mapping=config.label_mapping_path,
+                                 processed_landmarks_dir=config.processed_landmarks_dir,
+                                 is_training=False)
+
+    validation_loader = DataLoader(dataset=validation_set, 
+                                   batch_size=config.batch_size, 
+                                   shuffle=False,
+                                   num_workers=config.CPU_workers,
+                                   collate_fn=training_set.collate_fn)
+ 
+    return training_loader, validation_loader
+
+def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer, num_epochs:int, model_name:str, runs_dir_path:Path):
+    writer = SummaryWriter(log_dir=runs_dir_path / model_name)
+
+    timestamp = dt.datetime.today()
+    best_vloss = torch.inf
+
+    for epoch_idx in range(num_epochs):
+        
+        avg_loss = train_one_epoch(model=model, training_loader=training_loader, criterion=criterion, optimizer=optimizer)
+        
+        avg_vloss, avg_vacc = validate(model=model, validation_loader=validation_loader, criterion=criterion)
+
+        writer.add_scalar("Loss/Train", avg_loss, epoch_idx)
+        writer.add_scalar("Loss/Validation", avg_vloss, epoch_idx)
+        writer.add_scalar("Acc/Validation", avg_vacc, epoch_idx)
+
+        # Track best performance, and save the model's state
+        if avg_vloss < best_vloss:
+            best_vloss = avg_vloss
+            epoch_name = f'{timestamp}_{epoch_idx}'
+            torch.save(model.state_dict(), runs_dir_path / model_name / epoch_name)
+
+def train_one_epoch(model:torch.nn.Module, training_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer):
+    """ Returns epoch_avg_loss"""
+    running_loss = 0
+    model.train()
+    for data in training_loader:
+        # Get batch's data
+        inputs, lengths, labels = data
+
+        inputs = inputs.to(device="cuda")
+        lengths = lengths.to(device="cuda")
+        labels = labels.to(device="cuda")
+
+        optimizer.zero_grad()
+
+        outputs = model(x=inputs, lengths=lengths)
+
+        loss = criterion(outputs, labels)
+
+        loss.backward()
+
+        # with torch.no_grad(): is useless because it is included in optimizer.step()
+        optimizer.step()
+        
+        running_loss += loss.item()
+
+    return running_loss / len(training_loader)
+
+def validate(model:torch.nn.Module, validation_loader:DataLoader, criterion:torch.nn.Module):
+    running_loss = 0
+    running_corrects = 0
+    nb_samples = 0
+    model.eval()
+    with torch.no_grad():
+        for data in validation_loader:
+            inputs, lengths, labels = data
+
+            inputs = inputs.to(device="cuda")
+            lengths = lengths.to(device="cuda")
+            labels = labels.to(device="cuda")
+
+            outputs = model(x=inputs, lengths=lengths)
+
+            loss = criterion(outputs, labels)
+            
+            running_loss += loss.item()
+
+            preds = torch.argmax(outputs, dim=1)
+            running_corrects += torch.sum(preds == labels).item()
+
+            nb_samples += labels.size(0)
+
+    return running_loss / len(validation_loader), running_corrects / nb_samples
+
+
+    
+
+def main():
+
+    args = parse_arguments()
+
+    training_config = TrainingConfig(
+        model_name=args.model_name,
+        runs_dir_path=args.runs_dir_path,
+        dataset_dir_path=args.dataset_dir_path,
+        training_split_file_name=args.training_split_file_name,
+        validation_split_file_name=args.validation_split_file_name,
+        label_mapping=args.label_mapping,
+        CPU_workers=args.CPU_workers,
+        learning_rate=args.learning_rate,
+        batch_size=args.batch_size,
+        num_epoch=args.num_epochs,
+        augmentation_prob=args.augmentation_prob,
+        dropout_prob=args.dropout_prob,
+        noise_std=args.noise_std,
+    )
+
+    training_config.save_to_json(save_directory=training_config.runs_dir_path / training_config.model_name)
+
+    training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.debugging_subset)
+    model = ISLRBiLSTM(input_size=1070, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
+    model = model.to(device="cuda")
+
+
+    # TODO : add weights in the cross-entropy to penalize more little represented words : vérifier si c'est dans train ou dans all ? Attention ce doit être un tenseur.
+    criterion = torch.nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=training_config.learning_rate)
+
+    train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
+
+
+if __name__ == "__main__":
+    main()

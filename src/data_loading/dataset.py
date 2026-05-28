@@ -9,7 +9,7 @@ import numpy as np
 # TODO commentaires
 
 class ISLRDataset(Dataset):
-    def __init__(self, split_file:Path, label_mapping:Path, landmarks_dir:Path, is_training:bool = False, augmentation_prob:float = 0.5, dropout_prob:float = 0.1, noise_std:float = 0.01):
+    def __init__(self, split_file:Path, label_mapping:Path, processed_landmarks_dir:Path, is_training:bool = False, augmentation_prob:float = 0.5, dropout_prob:float = 0.1, noise_std:float = 0.01):
         landmarks_df = pd.read_csv(split_file, usecols=["Video file", "Gloss"])
         video_files = landmarks_df["Video file"]
         glosses = landmarks_df["Gloss"]
@@ -18,7 +18,7 @@ class ISLRDataset(Dataset):
             label_mapping = json.load(label_mapping_file)
         
         self.samples = [(Path(v).stem + ".npy", label_mapping[g]) for v,g in zip(video_files, glosses)]
-        self.landmarks_dir = landmarks_dir
+        self.landmarks_dir = processed_landmarks_dir
         self.is_training = is_training
         self.augmentation_prob = augmentation_prob
         self.dropout_prob = dropout_prob
@@ -57,7 +57,7 @@ class ISLRDataset(Dataset):
             landmarks = self.augment_data(landmarks)
         
         label = s[1]
-        label = torch.tensor(label, dtype=torch.int16)
+        label = torch.tensor(label, dtype=torch.int64) # nn.CrossEntropyLoss need a Long type of tensor.
 
         return landmarks, label
     
