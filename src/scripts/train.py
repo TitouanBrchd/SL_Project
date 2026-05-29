@@ -117,7 +117,7 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                 is_training=True)
 
     if training_subset:
-        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size), None
+        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), None
     
 
     training_loader = DataLoader(dataset=training_set, 
