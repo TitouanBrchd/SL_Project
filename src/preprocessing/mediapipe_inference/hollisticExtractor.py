@@ -139,19 +139,19 @@ class HollisticExtractor():
             tasks = ((row[1], self.config.videos_dir, self.config.landmarks_dir) for row in reader)
 
             issues_on_batch = {}
-            nb_videos_processes = 0
+            nb_videos_processed = 0
             with Pool(processes=self.config.extraction_workers, initializer=HollisticExtractor.init_worker) as pool:
                 for video_name, issues_on_video, success in pool.imap(HollisticExtractor.process_single_video, tasks):
 
-                    nb_videos_processes += 1
+                    nb_videos_processed += 1
                     issues_on_batch[video_name] = issues_on_video
                     
                     if not success:
-                        self.mp_iterations_summary.save_current_status(issues_on_batch=issues_on_batch, nb_files_processed=nb_videos_processes)
+                        self.mp_iterations_summary.save_current_status(issues_on_batch=issues_on_batch, nb_files_processed=nb_videos_processed)
                         raise Exception(f"landmarks matrix for video : {video_name} could not be saved.")
 
-                    if nb_videos_processes % 50 == 0:
-                        self.mp_iterations_summary.save_current_status(nb_files_processed=nb_videos_processes, issues_on_batch=issues_on_batch)
+                    if nb_videos_processed % 50 == 0:
+                        self.mp_iterations_summary.save_current_status(nb_files_processed=nb_videos_processed, issues_on_batch=issues_on_batch)
                         issues_on_batch = {}
 
-        self.mp_iterations_summary.save_last_status(nb_files_processes=nb_videos_processes, issues_on_batch=issues_on_batch)
+        self.mp_iterations_summary.save_last_status(nb_files_processed=nb_videos_processed, issues_on_batch=issues_on_batch)
