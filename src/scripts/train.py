@@ -10,7 +10,7 @@ from torch.utils.tensorboard import SummaryWriter
 from models.iSLRBiLSTM import ISLRBiLSTM
 from data_loading.dataset import ISLRDataset
 
-DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+DATETIME_FORMAT = '%Y-%m-%d_%H-%M-%S'
 
 
 def parse_arguments():
@@ -122,18 +122,20 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                  processed_landmarks_dir=config.processed_landmarks_dir,
                                  is_training=False)
     if training_subset:
-        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn)
+        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), pin_memory=True, batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)), pin_memory=True, batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn)
     
 
     training_loader = DataLoader(dataset=training_set, 
                                     batch_size=config.batch_size, 
                                     shuffle=True,
+                                    pin_memory=True,
                                     num_workers=config.CPU_workers,
                                     collate_fn=training_set.collate_fn)
 
     validation_loader = DataLoader(dataset=validation_set, 
                                    batch_size=config.batch_size, 
                                    shuffle=False,
+                                   pin_memory=True,
                                    num_workers=config.CPU_workers,
                                    collate_fn=training_set.collate_fn)
  
@@ -142,8 +144,11 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
 def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer, num_epochs:int, model_name:str, runs_dir_path:Path):
     writer = SummaryWriter(log_dir=runs_dir_path / model_name)
 
-    timestamp = dt.datetime.today()
+    timestamp = dt.datetime.today().strftime(format=DATETIME_FORMAT)
     best_vloss = torch.inf
+
+    patience = 5
+    patience_counter = 0
 
     for epoch_idx in range(num_epochs):
         
@@ -154,13 +159,19 @@ def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:D
         writer.add_scalar("Loss/Train", avg_loss, epoch_idx)
         writer.add_scalar("Loss/Validation", avg_vloss, epoch_idx)
         writer.add_scalar("Acc/Validation", avg_vacc, epoch_idx)
+        
+        print(f"Epoch {epoch_idx + 1}/{num_epochs} | train loss: {avg_loss:.4f} | val loss: {avg_vloss:.4f} | val acc: {avg_vacc:.4f}")
 
         # Track best performance, and save the model's state
         if avg_vloss < best_vloss:
             best_vloss = avg_vloss
             epoch_name = f'{timestamp}_{epoch_idx}'
             torch.save(model.state_dict(), runs_dir_path / model_name / epoch_name)
-
+        elif epoch_idx > 10:
+            patience_counter += 1
+            if patience_counter >= patience:
+                print(f"Early stopping at epoch {epoch_idx}")
+                break
 def train_one_epoch(model:torch.nn.Module, training_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer):
     """ Returns epoch_avg_loss"""
     running_loss = 0
