@@ -116,8 +116,13 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                 noise_std=config.noise_std,
                                 is_training=True)
 
+    
+    validation_set = ISLRDataset(split_file=config.validation_split_file_path,
+                                 label_mapping=config.label_mapping_path,
+                                 processed_landmarks_dir=config.processed_landmarks_dir,
+                                 is_training=False)
     if training_subset:
-        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), None
+        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)), batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn)
     
 
     training_loader = DataLoader(dataset=training_set, 
@@ -125,11 +130,6 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                     shuffle=True,
                                     num_workers=config.CPU_workers,
                                     collate_fn=training_set.collate_fn)
-    
-    validation_set = ISLRDataset(split_file=config.validation_split_file_path,
-                                 label_mapping=config.label_mapping_path,
-                                 processed_landmarks_dir=config.processed_landmarks_dir,
-                                 is_training=False)
 
     validation_loader = DataLoader(dataset=validation_set, 
                                    batch_size=config.batch_size, 
