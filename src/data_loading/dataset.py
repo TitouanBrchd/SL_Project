@@ -52,7 +52,7 @@ class ISLRDataset(Dataset):
         s = self.samples[idx]
         
         landmarks_path = self.landmarks_dir/s[0]
-        landmarks  = torch.tensor(np.load(landmarks_path), dtype=torch.float16)
+        landmarks  = torch.tensor(np.load(landmarks_path), dtype=torch.float32)
         if self.is_training:
             landmarks = self.augment_data(landmarks)
         
