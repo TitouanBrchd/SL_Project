@@ -20,12 +20,11 @@ class LandmarksNormalizer():
 
     @staticmethod
     def process_single_npy(task:tuple):
-        file_name, ref_landmarks, input_landmarks_dir, output_landmarks_dir, normalization_func= task
-
+        file_name, ref_landmarks, input_landmarks_dir, output_landmarks_dir, normalization_func = task
         output_file_name = Path(file_name).stem + ".npy"
         landmarks_matrix = np.load(input_landmarks_dir/output_file_name)
         # TODO : est-ce qu'il faut que je mette les fonctions de center and scale en static ici ? Si plus tard je veux changer de normalisation, quelle est la meilleure manière de faire ?
-        np.save(output_landmarks_dir/file_name, normalization_func(landmarks_matrix, ref_landmarks=ref_landmarks))
+        np.save(output_landmarks_dir/output_file_name, normalization_func(landmarks_matrix, ref_landmarks=ref_landmarks))
 
 
 
