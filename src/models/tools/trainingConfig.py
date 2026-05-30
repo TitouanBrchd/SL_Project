@@ -20,31 +20,36 @@ class TrainingConfig:
     noise_std:float
     
 
-    # Ensure the data_dir_path is not a str but a Path 
     def __post_init__(self):
+            """Convert string paths to Path objects for immutable dataclass."""
             object.__setattr__(self, 'dataset_dir_path', Path(self.dataset_dir_path))
             object.__setattr__(self, 'runs_dir_path', Path(self.runs_dir_path))
 
     # @property is usefull to transform the method into a computed attribute : object.method() -> object.method
     @property
     def training_split_file_path(self):
+        """Return path to training split CSV file."""
         return self.dataset_dir_path/"splits"/self.training_split_file_name
     
     @property
     def validation_split_file_path(self):
+        """Return path to validation split CSV file."""
         return self.dataset_dir_path/"splits"/self.validation_split_file_name
 
     @property
     def label_mapping_path(self):
+        """Return path to label mapping JSON file."""
         proc_dir = self.dataset_dir_path / "splits" / self.label_mapping
         return proc_dir
 
     @property
     def processed_landmarks_dir(self):
+        """Return path to processed landmarks directory."""
         proc_dir = self.dataset_dir_path / "processed_landmarks" / "all"
         return proc_dir
     
     def save_to_json(self, save_directory: Path):
+        """Save configuration to JSON file in specified directory."""
         save_directory.mkdir(parents=True, exist_ok=True)
             
         file_path = save_directory / f"{self.model_name}_config.json"

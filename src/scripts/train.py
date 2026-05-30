@@ -14,6 +14,7 @@ DATETIME_FORMAT = '%Y-%m-%d_%H-%M-%S'
 
 
 def parse_arguments():
+    """Parse command-line arguments for training configuration."""
     arg_parser = argparse.ArgumentParser(
         description="Launch training."
     )
@@ -87,28 +88,8 @@ def parse_arguments():
     return args
 
 def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
-    """Create the dataloaders for the ISLR dataset.
-
-    This function builds the loaders used for training and validation.
-
-    Args:
-        config (TrainingConfig): Configuration object containing dataset paths,
-            batch size, augmentation parameters, and loader settings.
-        training_subset (bool, optional): If True, return a small subset of the
-            training dataset for quick debugging. The subset includes the first
-            `config.batch_size * 2` samples. Defaults to False.
-
-    Returns:
-        tuple:
-            - If `training_subset` is False:
-              (training_loader, validation_loader)
-            - If `training_subset` is True:
-              (training_subset, None)
-
-    Notes:
-        The training dataset is created with augmentation and noise settings.
-        The validation dataset is created without training-specific augmentation.
-    """
+    """Create training and validation DataLoaders. Returns (training_loader, validation_loader)."""
+    # Dataset creation
     training_set =  ISLRDataset(split_file=config.training_split_file_path,
                                 label_mapping=config.label_mapping_path,
                                 processed_landmarks_dir=config.processed_landmarks_dir,
@@ -121,27 +102,42 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                  label_mapping=config.label_mapping_path,
                                  processed_landmarks_dir=config.processed_landmarks_dir,
                                  is_training=False)
-    if training_subset:
-        return DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)), pin_memory=True, batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn), DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)), pin_memory=True, batch_size=config.batch_size, num_workers=config.CPU_workers, collate_fn=training_set.collate_fn)
     
 
-    training_loader = DataLoader(dataset=training_set, 
-                                    batch_size=config.batch_size, 
-                                    shuffle=True,
-                                    pin_memory=True,
-                                    num_workers=config.CPU_workers,
-                                    collate_fn=training_set.collate_fn)
+    if training_subset:
+        training_loader = DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)),
+                                     pin_memory=True, 
+                                     shuffle=False,
+                                     batch_size=config.batch_size,
+                                     num_workers=config.CPU_workers,
+                                     collate_fn=training_set.collate_fn)
+        
+        validation_loader = DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)),
+                                       pin_memory=True,
+                                       shuffle=False,
+                                       batch_size=config.batch_size,
+                                       num_workers=config.CPU_workers,
+                                       collate_fn=training_set.collate_fn)
 
-    validation_loader = DataLoader(dataset=validation_set, 
-                                   batch_size=config.batch_size, 
-                                   shuffle=False,
-                                   pin_memory=True,
-                                   num_workers=config.CPU_workers,
-                                   collate_fn=training_set.collate_fn)
- 
+    else:
+        training_loader = DataLoader(dataset=training_set, 
+                                     batch_size=config.batch_size, 
+                                     shuffle=True,
+                                     pin_memory=True,
+                                     num_workers=config.CPU_workers,
+                                     collate_fn=training_set.collate_fn)
+
+        validation_loader = DataLoader(dataset=validation_set, 
+                                       batch_size=config.batch_size, 
+                                       shuffle=False,
+                                       pin_memory=True,
+                                       num_workers=config.CPU_workers,
+                                       collate_fn=training_set.collate_fn)
+
     return training_loader, validation_loader
 
 def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer, num_epochs:int, model_name:str, runs_dir_path:Path):
+    """Train model with early stopping, logging best weights to disk."""
     writer = SummaryWriter(log_dir=runs_dir_path / model_name)
 
     timestamp = dt.datetime.today().strftime(format=DATETIME_FORMAT)
@@ -173,7 +169,7 @@ def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:D
                 print(f"Early stopping at epoch {epoch_idx}")
                 break
 def train_one_epoch(model:torch.nn.Module, training_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer):
-    """ Returns epoch_avg_loss"""
+    """Train for one epoch. Returns average training loss."""
     running_loss = 0
     model.train()
     for data in training_loader:
@@ -200,6 +196,7 @@ def train_one_epoch(model:torch.nn.Module, training_loader:DataLoader, criterion
     return running_loss / len(training_loader)
 
 def validate(model:torch.nn.Module, validation_loader:DataLoader, criterion:torch.nn.Module):
+    """Validate model. Returns (average_loss, accuracy)."""
     running_loss = 0
     running_corrects = 0
     nb_samples = 0
@@ -229,7 +226,7 @@ def validate(model:torch.nn.Module, validation_loader:DataLoader, criterion:torc
     
 
 def main():
-
+    """Main training pipeline: parse args, create loaders, initialize model, and train."""
     args = parse_arguments()
 
     training_config = TrainingConfig(

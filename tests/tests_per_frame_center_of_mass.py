@@ -7,18 +7,21 @@ from preprocessing.normalization import per_frame_center_of_mass, get_center_of_
 
 class TestGetCenterOfMass(unittest.TestCase):
     def test_get_center_of_mass_basic(self):
+        """Test center calculation with basic 2D points."""
         xy_matrix = np.array([[1, 2], [4, 5], [6, 7], [8, 9]], dtype=float)
         expected = np.array([4.75, 5.75])
         result = get_center_of_mass(xy_matrix, axis=0)
         np.testing.assert_array_equal(result, expected)
 
     def test_get_center_of_mass_single_point(self):
+        """Test center calculation with a single point."""
         xy_matrix = np.array([[3.5, -2.0]], dtype=float)
         expected = np.array([3.5, -2.0])
         result = get_center_of_mass(xy_matrix, axis=0)
         np.testing.assert_allclose(result, expected)
 
     def test_get_center_of_mass_negative_and_float_values(self):
+        """Test center calculation with negative and float values."""
         xy_matrix = np.array([[-1.0, 2.0], [3.0, -4.0], [5.0, 6.0]], dtype=float)
         expected = np.array([7/3, 4/3])
         result = get_center_of_mass(xy_matrix, axis=0)
@@ -27,6 +30,7 @@ class TestGetCenterOfMass(unittest.TestCase):
 
 class TestCenterVideoMatrix(unittest.TestCase):
     def test_center_video_matrix_3d_basic(self):
+        """Test video matrix centering with basic 3D data."""
         xyz_matrix = np.array(
             [
                 [[1, 2], [4, 5], [6, 7], [8, 9]],
@@ -44,6 +48,7 @@ class TestCenterVideoMatrix(unittest.TestCase):
         np.testing.assert_array_equal(result, expected)
 
     def test_center_video_matrix_3d_single_frame(self):
+        """Test video matrix centering with a single frame."""
         xyz_matrix = np.array(
             [[[3.5, -2.0], [7.0, 4.0], [1.0, 8.0]]],
             dtype=float,
@@ -53,6 +58,7 @@ class TestCenterVideoMatrix(unittest.TestCase):
         np.testing.assert_array_equal(result, expected)
 
     def test_center_video_matrix_3d_has_zero_mean_after_centering(self):
+        """Verify that centering produces zero mean landmarks."""
         xyz_matrix = np.array(
             [
                 [[10.0, -2.0], [4.0, 8.0], [-6.0, 0.0], [2.0, -6.0]],
@@ -70,6 +76,7 @@ class TestCenterVideoMatrix(unittest.TestCase):
 
 class TestScaleVideoMatrix(unittest.TestCase):
     def test_scale_video_matrix_basic(self):
+        """Test video matrix scaling with basic 3D data."""
         matrix = np.array(
             [
                 [[3.0, 4.0], [0.0, 5.0], [6.0, 8.0]],
@@ -88,6 +95,7 @@ class TestScaleVideoMatrix(unittest.TestCase):
         np.testing.assert_array_equal(result, expected)
 
     def test_scale_video_matrix_preserves_shape(self):
+        """Test that scaling preserves the matrix shape."""
         matrix = np.array(
             [
                 [[1.0, 2.0], [3.0, 4.0]],
@@ -100,5 +108,6 @@ class TestScaleVideoMatrix(unittest.TestCase):
 
 class TestCenterAndScaleVideoMatrix(unittest.TestCase):
     def test_center_and_scale_video_matrix_preserves_shape(self):
+        """Test that combined centering and scaling preserves matrix shape."""
         matrix = np.random.default_rng(42).random((3, 5, 2))
         np.testing.assert_equal(matrix.shape, center_and_scale_video_matrix(matrix).shape)

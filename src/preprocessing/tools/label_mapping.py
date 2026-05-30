@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 def run(split_file_path:str, number_of_glosses:int = None):
+    """Generate label mapping JSON from CSV split file with optional glosses limit."""
     lable_mapping_file_path = Path(split_file_path).stem + '_label_mapping.json'
     glosses = pd.read_csv(split_file_path, usecols=["Gloss"])["Gloss"]
     unique_glosses = glosses.unique()

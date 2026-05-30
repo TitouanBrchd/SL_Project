@@ -4,6 +4,7 @@ import torch
 
 class TestISLRBiLSTM(unittest.TestCase):
     def test_instanciation(self):
+        """Test model instantiation and forward pass output shape."""
         """
         batch_size = 4
         max_seq_len = 30

@@ -20,15 +20,16 @@ class LandmarksNormalizer():
 
     @staticmethod
     def process_single_npy(task:tuple):
+        """Load, normalize, and save a single landmark file."""
         file_name, ref_landmarks, input_landmarks_dir, output_landmarks_dir, normalization_func = task
         output_file_name = Path(file_name).stem + ".npy"
         landmarks_matrix = np.load(input_landmarks_dir/output_file_name)
-        # TODO : est-ce qu'il faut que je mette les fonctions de center and scale en static ici ? Si plus tard je veux changer de normalisation, quelle est la meilleure manière de faire ?
         np.save(output_landmarks_dir/output_file_name, normalization_func(landmarks_matrix, ref_landmarks=ref_landmarks))
 
 
 
     def run(self):
+        """Process all landmarks with normalization using thread pool."""
         normalization_func = center_and_scale_video_matrix
         
         # Check if all landmarks in the input split_file have already been processed in the past : avoid useless computation
@@ -36,7 +37,6 @@ class LandmarksNormalizer():
             print("FILE ALREADY DONE : exiting..")
             return
 
-        # TODO vérifier toute cette histoire d'itérations : en particuliers pour start_time dans le cas ou c'est pas la première itérations mais qu'on a relancé le script un autre jour
         if self.norm_iterations_summary.is_resume:
             self.norm_iterations_summary.save_new_status(start_time=dt.today())
             self.norm_iterations_summary.is_resume = False
@@ -53,7 +53,6 @@ class LandmarksNormalizer():
             with ThreadPool(processes=self.config.normalization_workers) as pool:
 
                 for _ in pool.imap(LandmarksNormalizer.process_single_npy, tasks):
-                    # TODO est-ce que nb_files_processes est partagé ? Est ce que le status incluera les autres sans un join() ?
                     nb_files_processes += 1
                 
                     if nb_files_processes % 50 == 0:

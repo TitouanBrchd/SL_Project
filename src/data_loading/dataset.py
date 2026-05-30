@@ -1,3 +1,5 @@
+"""Dataset class for loading and augmenting sign language landmarks."""
+
 import json
 import pandas as pd
 import torch
@@ -6,10 +8,15 @@ from torch.nn.utils.rnn import pad_sequence
 from pathlib import Path
 import numpy as np
 
-# TODO commentaires
-
 class ISLRDataset(Dataset):
     def __init__(self, split_file:Path, label_mapping:Path, processed_landmarks_dir:Path, is_training:bool = False, augmentation_prob:float = 0.5, dropout_prob:float = 0.1, noise_std:float = 0.01):
+        """Initialize dataset.
+        Args:
+            split_file: CSV with "Video file" and "Gloss".
+            label_mapping: JSON mapping gloss->int.
+            processed_landmarks_dir: directory with .npy landmark files.
+            is_training: enable augmentation if True.
+        """
         landmarks_df = pd.read_csv(split_file, usecols=["Video file", "Gloss"])
         video_files = landmarks_df["Video file"]
         glosses = landmarks_df["Gloss"]
@@ -25,10 +32,16 @@ class ISLRDataset(Dataset):
         self.noise_std = noise_std
 
     def __len__(self):
+        """Return number of samples."""
         return len(self.samples)
 
     def augment_data(self, landmarks):
-        
+        """Apply random augmentations to landmarks.
+        Args:
+            landmarks: Tensor of shape (T, K, 2).
+        Returns:
+            Augmented landmarks tensor.
+        """
 
         # Jittering (Gaussian noise)
         if torch.rand(1).item() < self.augmentation_prob :
@@ -49,6 +62,7 @@ class ISLRDataset(Dataset):
         return landmarks
 
     def __getitem__(self, idx):
+        """Load sample (landmarks, label). Apply augmentation if training."""
         s = self.samples[idx]
         
         landmarks_path = self.landmarks_dir/s[0]
@@ -63,7 +77,7 @@ class ISLRDataset(Dataset):
     
     @staticmethod
     def collate_fn(batch:list[tuple]):
-        """ This function takes a batch of tuples (sequence, label) from a DataLoader, and then pad all sequences to a same lenght """
+        """Pad sequences and return (padded_sequences, lengths, labels)."""
         sequences = [item[0] for item in batch]
         labels = [item[1] for item in batch]
 
@@ -72,5 +86,3 @@ class ISLRDataset(Dataset):
         padded_sequences = pad_sequence(sequences=sequences, batch_first=True, padding_value=0.0)
 
         return padded_sequences, lengths, torch.tensor(labels)
-
-

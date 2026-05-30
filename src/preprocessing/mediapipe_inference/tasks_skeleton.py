@@ -54,14 +54,17 @@ OUTPUT_SUMMARY_PATH = DATASET_DIR / "mediapipe_iteration.json"
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 
 def distance(X1:tuple[float|float], X2:tuple[float|float]):
+    """Calculate Euclidean distance between two 2D points."""
     return np_sqrt((X1[0]- X2[0])**2 + (X1[1] - X2[1])**2)
 
 
 def _to_pixel(xy: tuple[float, float], width: int, height: int) -> tuple[int, int]:
+    """Convert normalized coordinates (0-1) to pixel coordinates."""
     return int(xy[0] * width), int(xy[1] * height)
 
 
 def _side_color(side: str) -> tuple[int, int, int]:
+    """Return BGR color tuple: green for Left, red for Right."""
     return (0, 255, 0) if side == "Left" else (0, 0, 255)
 
 

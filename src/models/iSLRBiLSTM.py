@@ -4,6 +4,7 @@ from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 class ISLRBiLSTM(nn.Module):
 
     def __init__(self, dropout_prob:float, input_size=1070, hidden_size=256, num_classes=2731):
+        """Initialize BiLSTM model: linear projection -> BiLSTM -> classification."""
         super(ISLRBiLSTM, self).__init__()
 
         # Linear projection : [1070] -> [256]
@@ -18,7 +19,7 @@ class ISLRBiLSTM(nn.Module):
         self.dropout = nn.Dropout(p=dropout_prob)
 
     def forward(self, x, lengths):
-
+        """Forward pass with mean pooling over sequence length."""
         # Flatten x
         # [batch_size, max_seq_len, 535, 2] -> [batch_size, max_seq_len, 1070]  shape
         batch_size, max_seq_len = x.shape[:2]

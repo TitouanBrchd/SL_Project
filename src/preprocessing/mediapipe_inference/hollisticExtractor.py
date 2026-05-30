@@ -20,6 +20,7 @@ class HollisticExtractor():
     # Use static method to cut link with self because of the serialization needed for parallelization
     @staticmethod
     def init_worker():
+        """Initialize a global Mediapipe Holistic worker for the process."""
         global worker_holistic
 
         # Opening holistic mediapipe model
@@ -31,6 +32,7 @@ class HollisticExtractor():
                                                         )
     @staticmethod
     def process_mp_results(results):
+        """Convert mediapipe results to a (535,2) landmark array and list of issue codes."""
         frame_landmark_matrix = np.zeros((535, 2))
         frame_issues = []
         # Save all landmarks in the landmarks matrix
@@ -67,6 +69,7 @@ class HollisticExtractor():
 
     @staticmethod
     def extract_mp_landmarks_from_video(video:cv2.VideoCapture) -> tuple[np.array, dict]:
+        """Extract mediapipe landmarks for all frames, return trimmed landmarks array and issues dict."""
         global worker_holistic
         worker_holistic.reset()
 
@@ -104,6 +107,7 @@ class HollisticExtractor():
 
     @staticmethod
     def process_single_video(task:tuple):
+        """Process one video: run extraction and save .npy; returns (video_name, issues, saved_flag)."""
         video_name, videos_dir, landmarks_dir = task
         video_path = str(videos_dir/video_name)
 
@@ -122,12 +126,12 @@ class HollisticExtractor():
 
 
     def run(self):
+        """Run batch extraction based on the split file and update iterations summary."""
         # Check if all videos in the input split_file have already been processed in the past : avoid useless computation
         if self.mp_iterations_summary.is_split_ended():
             print("FILE ALREADY DONE : exiting..")
             return
 
-        # TODO vérifier toute cette histoire d'itérations : en particuliers pour start_time dans le cas ou c'est pas la première itérations mais qu'on a relancé le script un autre jour
         if self.mp_iterations_summary.is_resume:
             self.mp_iterations_summary.save_new_status(start_time=dt.today())
             self.mp_iterations_summary.is_resume = False
@@ -140,6 +144,8 @@ class HollisticExtractor():
 
             issues_on_batch = {}
             nb_videos_processed = 0
+
+            # Start processing all videos in parallel
             with Pool(processes=self.config.extraction_workers, initializer=HollisticExtractor.init_worker) as pool:
                 for video_name, issues_on_video, success in pool.imap(HollisticExtractor.process_single_video, tasks):
 

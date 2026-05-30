@@ -7,6 +7,7 @@ from preprocessing.tools.preprocessingConfig import PreprocessingConfig
 
 
 def parse_arguments():
+    """Parse and return command-line arguments."""
     arg_parser = argparse.ArgumentParser(
         description="Extract holistic MediaPipe landmarks and save them to .npy files. Add a normalization."
     )
@@ -43,6 +44,7 @@ def parse_arguments():
     return args
 
 def mediapipe_extraction(config:PreprocessingConfig):
+    """Extract holistic MediaPipe landmarks from dataset."""
     mp_iterations_summary = IterationsSummary(output_summary_path=config.output_mp_summary_path,
                                               split_path=config.split_file_path,
                                               output_issues_log_path=config.output_mp_issues_log_path)
@@ -53,6 +55,7 @@ def mediapipe_extraction(config:PreprocessingConfig):
     print("END Mediapipe extraction :")
 
 def normalization(config:PreprocessingConfig):
+    """Normalize extracted landmarks."""
     norm_iterations_summary = IterationsSummary(output_summary_path=config.output_norm_summary_path,
                                                 split_path=config.split_file_path,
                                                 output_issues_log_path=None)
@@ -65,7 +68,7 @@ def normalization(config:PreprocessingConfig):
 
 
 def main():
-
+    """Main pipeline: extract landmarks and normalize them."""
     args = parse_arguments()
     
     config = PreprocessingConfig(

@@ -16,10 +16,12 @@ HAND_ISSUE_CODES = {
 
 
 def issue_code(issue_name: str) -> int:
+    """Convert issue name to its corresponding code."""
     return ISSUE_NAME_TO_CODE[issue_name]
 
 
 def normalize_issue(issue):
+    """Convert issue to standard integer code format from int, string, or code string."""
     if isinstance(issue, int):
         return issue
 
