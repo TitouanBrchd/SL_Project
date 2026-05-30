@@ -92,7 +92,7 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
     # Dataset creation
     training_set =  ISLRDataset(split_file=config.training_split_file_path,
                                 label_mapping=config.label_mapping_path,
-                                processed_landmarks_dir=config.processed_landmarks_dir,
+                                processed_landmarks_dir=config.training_processed_landmarks_dir,
                                 augmentation_prob=config.augmentation_prob,
                                 noise_std=config.noise_std,
                                 is_training=True)
@@ -100,7 +100,7 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
     
     validation_set = ISLRDataset(split_file=config.validation_split_file_path,
                                  label_mapping=config.label_mapping_path,
-                                 processed_landmarks_dir=config.processed_landmarks_dir,
+                                 processed_landmarks_dir=config.validation_processed_landmarks_dir,
                                  is_training=False)
     
 
@@ -175,7 +175,9 @@ def train_one_epoch(model:torch.nn.Module, training_loader:DataLoader, criterion
     for data in training_loader:
         # Get batch's data
         inputs, lengths, labels = data
-
+        if torch.isnan(inputs).any():
+            print("Alerte ! Les données d'entrée contiennent déjà des NaN !")
+            break
         inputs = inputs.to(device="cuda")
         lengths = lengths.to(device="cuda")
         labels = labels.to(device="cuda")
@@ -248,7 +250,7 @@ def main():
     training_config.save_to_json(save_directory=training_config.runs_dir_path / training_config.model_name)
 
     training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.debugging_subset)
-    model = ISLRBiLSTM(input_size=1070, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
+    model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
     model = model.to(device="cuda")
 
 

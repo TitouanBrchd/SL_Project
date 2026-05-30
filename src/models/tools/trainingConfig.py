@@ -41,13 +41,19 @@ class TrainingConfig:
         """Return path to label mapping JSON file."""
         proc_dir = self.dataset_dir_path / "splits" / self.label_mapping
         return proc_dir
+    
+    @property
+    def training_processed_landmarks_dir(self):
+        """Return path to processed landmarks directory."""
+        proc_dir = self.dataset_dir_path / "processed_landmarks" / Path(self.training_split_file_name).stem
+        return proc_dir
 
     @property
-    def processed_landmarks_dir(self):
+    def validation_processed_landmarks_dir(self):
         """Return path to processed landmarks directory."""
-        proc_dir = self.dataset_dir_path / "processed_landmarks" / "all"
+        proc_dir = self.dataset_dir_path / "processed_landmarks" / Path(self.validation_split_file_name).stem
         return proc_dir
-    
+
     def save_to_json(self, save_directory: Path):
         """Save configuration to JSON file in specified directory."""
         save_directory.mkdir(parents=True, exist_ok=True)

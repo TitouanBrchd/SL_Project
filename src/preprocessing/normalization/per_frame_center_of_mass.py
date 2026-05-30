@@ -13,8 +13,12 @@ def center_video_matrix(matrix: np.ndarray, ref_landmarks: tuple[int]) -> np.nda
 def scale_video_matrix(matrix: np.ndarray) -> np.ndarray:
     """Scale video matrix by max norm per frame."""
     all_norms = np.linalg.norm(matrix, axis=2)
-    frame_norms = np.max(all_norms, axis=1)
-    return np.divide(matrix, frame_norms[:, np.newaxis, np.newaxis])
+
+    # Keep the max norm per frame and add old axis to have a 3D matrix
+    frame_norms = np.max(all_norms, axis=1)[:, np.newaxis, np.newaxis]
+    
+    # Avoid division by 0 when frame has no hands detected
+    return np.divide(matrix, frame_norms, out=np.zeros_like(matrix), where=(frame_norms != 0))
 
 def center_and_scale_video_matrix(matrix: np.ndarray, ref_landmarks: tuple[int]) -> np.ndarray:
     """Center and scale video matrix."""

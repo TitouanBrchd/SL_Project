@@ -1,4 +1,5 @@
 import argparse
+from time import time
 
 from preprocessing.mediapipe_inference.hollisticExtractor import HollisticExtractor
 from preprocessing.normalization.landmarksNormalizer import LandmarksNormalizer
@@ -79,7 +80,9 @@ def main():
         normalization_ref_landmarks=args.ref_landmarks
     )
 
+    start_time = time()
     mediapipe_extraction(config)
+    print(f"Extraction ended in {(time() - start_time)/60} min")
     normalization(config)
 
 

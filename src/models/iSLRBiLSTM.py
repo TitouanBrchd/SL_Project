@@ -3,11 +3,11 @@ from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 class ISLRBiLSTM(nn.Module):
 
-    def __init__(self, dropout_prob:float, input_size=1070, hidden_size=256, num_classes=2731):
+    def __init__(self, dropout_prob:float, input_size=1605, hidden_size=256, num_classes=2731):
         """Initialize BiLSTM model: linear projection -> BiLSTM -> classification."""
         super(ISLRBiLSTM, self).__init__()
 
-        # Linear projection : [1070] -> [256]
+        # Linear projection : [1605] -> [256]
         self.linear_projection = nn.Linear(in_features=input_size, out_features=hidden_size)
         
         # Bi-LSTM : [256] -> [512]

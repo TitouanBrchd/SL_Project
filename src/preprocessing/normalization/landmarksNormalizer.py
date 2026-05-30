@@ -23,8 +23,16 @@ class LandmarksNormalizer():
         """Load, normalize, and save a single landmark file."""
         file_name, ref_landmarks, input_landmarks_dir, output_landmarks_dir, normalization_func = task
         output_file_name = Path(file_name).stem + ".npy"
+
+        # Load the landmarks matrix which contains an extra feature : the visibility
         landmarks_matrix = np.load(input_landmarks_dir/output_file_name)
-        np.save(output_landmarks_dir/output_file_name, normalization_func(landmarks_matrix, ref_landmarks=ref_landmarks))
+
+        # Cut the visibility before normalization and paste it before saving the matrix
+        visibility_matrix = landmarks_matrix[:,:,-1:]
+        normalized_matrix = normalization_func(landmarks_matrix[:,:,:-1], ref_landmarks=ref_landmarks)
+        normalized_landmarks_matrix = np.concatenate([normalized_matrix, visibility_matrix], axis=2)
+        
+        np.save(output_landmarks_dir/output_file_name, normalized_landmarks_matrix)
 
 
 

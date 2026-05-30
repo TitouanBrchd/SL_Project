@@ -32,8 +32,8 @@ class HollisticExtractor():
                                                         )
     @staticmethod
     def process_mp_results(results):
-        """Convert mediapipe results to a (535,2) landmark array and list of issue codes."""
-        frame_landmark_matrix = np.zeros((535, 2))
+        """Convert mediapipe results to a (535,3) landmark array and list of issue codes."""
+        frame_landmark_matrix = np.zeros((535, 3))
         frame_issues = []
         # Save all landmarks in the landmarks matrix
         if results.pose_landmarks:
@@ -48,20 +48,23 @@ class HollisticExtractor():
             for i,landmark in enumerate(results.right_hand_landmarks.landmark):
                 frame_landmark_matrix[25 + i, 0] = landmark.x
                 frame_landmark_matrix[25 + i, 1] = landmark.y
+                frame_landmark_matrix[25 + i, 2] = landmark.visibility
         else:
             frame_issues.append(issue_code("NoRightHandLandmarks"))
 
         if results.left_hand_landmarks:
             for i,landmark in enumerate(results.left_hand_landmarks.landmark):
                 frame_landmark_matrix[36 + i, 0] = landmark.x
-                frame_landmark_matrix[36 + i, 1] = landmark.y                
+                frame_landmark_matrix[36 + i, 1] = landmark.y
+                frame_landmark_matrix[36 + i, 2] = landmark.visibility
         else:
             frame_issues.append(issue_code("NoLeftHandLandmarks"))
 
         if results.face_landmarks:
             for i,landmark in enumerate(results.face_landmarks.landmark):
                 frame_landmark_matrix[57 + i, 0] = landmark.x
-                frame_landmark_matrix[57 + i, 1] = landmark.y             
+                frame_landmark_matrix[57 + i, 1] = landmark.y 
+                frame_landmark_matrix[57 + i, 2] = landmark.visibility
         else:
             frame_issues.append(issue_code("NoFaceLandmarks"))
 
@@ -75,7 +78,7 @@ class HollisticExtractor():
 
         # Initialization
         nb_frames = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
-        landmarks_matrix = np.zeros((nb_frames, 535, 2))
+        landmarks_matrix = np.zeros((nb_frames, 535, 3))
 
         issues_on_video = {}
         frame_has_any_hand = [] # used only to crop the video
