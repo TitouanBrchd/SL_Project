@@ -1,6 +1,6 @@
 import argparse
 import datetime as dt
-from os import mkdir
+import os
 from pathlib import Path
 
 from models.tools.trainingConfig import TrainingConfig
@@ -162,7 +162,8 @@ def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:D
         if avg_vloss < best_vloss:
             best_vloss = avg_vloss
             epoch_name = f'{timestamp}_{epoch_idx}'
-            torch.save(model.state_dict(), runs_dir_path / model_name / epoch_name)
+            torch.save(model.state_dict(), runs_dir_path / model_name / f"model-state-dict_{epoch_name}")
+            torch.save(optimizer.state_dict(), runs_dir_path / model_name / f"optimizer-state-dict_{epoch_name}")
         elif epoch_idx > 10:
             patience_counter += 1
             if patience_counter >= patience:
@@ -250,13 +251,29 @@ def main():
     training_config.save_to_json(save_directory=training_config.runs_dir_path / training_config.model_name)
 
     training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.debugging_subset)
-    model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
-    model = model.to(device="cuda")
 
+    model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
 
     # TODO : add weights in the cross-entropy to penalize more little represented words : vérifier si c'est dans train ou dans all ? Attention ce doit être un tenseur.
     criterion = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=training_config.learning_rate)
+
+
+    # Try to load last model state if it is a resume
+    runs_model_dir_path = training_config.runs_dir_path / training_config.model_name
+    list_model_states = list(runs_model_dir_path.glob("model-state-dict"))
+
+    if len(list_model_states) > 0:
+        last_model_state = max(list_model_states, key=os.path.getmtime)
+        
+        # Try to load last optimizer state if it is a resume
+        list_optimizer_states = list(runs_model_dir_path.glob("optimizer-state-dict"))
+        last_optimizer_state = max(list_optimizer_states, key=os.path.getmtime)
+
+        model.load_state_dict(last_model_state)
+        optimizer.load_state_dict(last_optimizer_state)
+
+    model = model.to(device="cuda")
 
     train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
 
