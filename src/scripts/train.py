@@ -7,6 +7,7 @@ from matplotlib import pyplot as plt
 
 from models.tools.trainingConfig import TrainingConfig
 import torch
+from torch import nn
 from torch_lr_finder import LRFinder, TrainDataLoaderIter, ValDataLoaderIter
 from torch.utils.data import DataLoader, Subset
 from torch.utils.tensorboard import SummaryWriter
@@ -15,11 +16,25 @@ from data_loading.dataset import ISLRDataset
 
 DATETIME_FORMAT = '%Y-%m-%d_%H-%M-%S'
 
-class customDataLoaderIter(TrainDataLoaderIter):
+class customTrainDataLoaderIter(TrainDataLoaderIter):
     def inputs_labels_from_batch(self, batch_data):
         inputs, lengths, labels = batch_data
         return (inputs, lengths), labels
 
+class customValDataLoaderIter(ValDataLoaderIter):
+    def inputs_labels_from_batch(self, batch_data):
+        inputs, lengths, labels = batch_data
+        return (inputs, lengths), labels
+
+class customModelWrapper(nn.Module):
+    def __init__(self, model):
+        super(customModelWrapper, self).__init__()
+        self.model = model
+
+    def forward(self, inputs):
+        x, lengths = inputs
+        return self.model(x=x, lengths=lengths)
+    
 def parse_arguments():
     """Parse command-line arguments for training configuration."""
     arg_parser = argparse.ArgumentParser(
@@ -251,13 +266,15 @@ def main():
 
     # Try to load last model state if it is a resume
     runs_model_dir_path = training_config.runs_dir_path / training_config.model_name
-    list_model_states = list(runs_model_dir_path.glob("model-state-dict"))
+    list_model_states = list(runs_model_dir_path.glob("model-state-dict*"))
 
+    # TODO check la reprise
+    # TODO weight decay dans optim d'Adam
     if len(list_model_states) > 0:
         last_model_state = max(list_model_states, key=os.path.getmtime)
         
         # Try to load last optimizer state if it is a resume
-        list_optimizer_states = list(runs_model_dir_path.glob("optimizer-state-dict"))
+        list_optimizer_states = list(runs_model_dir_path.glob("optimizer-state-dict*"))
         last_optimizer_state = max(list_optimizer_states, key=os.path.getmtime)
 
         model.load_state_dict(last_model_state)
@@ -266,14 +283,24 @@ def main():
     model = model.to(device="cuda")
 
     if args.lr_finder:
-        custom_iter = customDataLoaderIter(data_loader=training_loader,)
-        lr_finder = LRFinder(model=model, optimizer=optimizer, criterion=criterion, device="cuda")
-        lr_finder.range_test(train_loader=custom_iter, start_lr=1e-6, end_lr=1, num_iter=100)
-        ax = lr_finder.plot()
-        fig = plt.figure()
-        fig.add_axes(ax)
-        fig.savefig(training_config.runs_dir_path / "lr_finder.png")
+        custom_train_iter = customTrainDataLoaderIter(data_loader=training_loader)
+        custom_val_iter = customValDataLoaderIter(data_loader=validation_loader)
+        wrapped_model = customModelWrapper(model)
+        # lr_finder = LRFinder(model=wrapped_model, optimizer=optimizer, criterion=criterion, device="cuda")
+        # lr_finder.range_test(train_loader=custom_train_iter, end_lr=1, num_iter=100)
+        # ax, lr_suggested= lr_finder.plot()
+        # ax.figure.savefig(training_config.runs_dir_path / "first_lr_finder.png")
+        # plt.close('all')
 
+        # lr_finder.reset()
+
+        lr_finder = LRFinder(model=wrapped_model, optimizer=optimizer, criterion=criterion, device="cuda")
+        lr_finder.range_test(train_loader=custom_train_iter, val_loader=custom_val_iter, start_lr=2e-3, end_lr=2e-2, num_iter=100, step_mode="linear")
+        ax, _ = lr_finder.plot(log_lr=False)
+        ax.figure.savefig(training_config.runs_dir_path / "lr_finder_Leslie_Smith.png")
+        plt.close('all')
+        lr_finder.reset()
+        
     else:
         train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
 
