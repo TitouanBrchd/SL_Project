@@ -3,8 +3,11 @@ import datetime as dt
 import os
 from pathlib import Path
 
+from matplotlib import pyplot as plt
+
 from models.tools.trainingConfig import TrainingConfig
 import torch
+from torch_lr_finder import LRFinder
 from torch.utils.data import DataLoader, Subset
 from torch.utils.tensorboard import SummaryWriter
 from models.iSLRBiLSTM import ISLRBiLSTM
@@ -79,7 +82,7 @@ def parse_arguments():
         help="Link between labels name and their id."
     )
     arg_parser.add_argument(
-        "--debugging-subset",
+        "--lr-finder",
         action="store_true",
         help="Useful to verify if the choice of parameters is correct."
     )
@@ -103,36 +106,19 @@ def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
                                  processed_landmarks_dir=config.validation_processed_landmarks_dir,
                                  is_training=False)
     
+    training_loader = DataLoader(dataset=training_set, 
+                                    batch_size=config.batch_size, 
+                                    shuffle=True,
+                                    pin_memory=True,
+                                    num_workers=config.CPU_workers,
+                                    collate_fn=training_set.collate_fn)
 
-    if training_subset:
-        training_loader = DataLoader(Subset(dataset=training_set, indices=range(config.batch_size * 2)),
-                                     pin_memory=True, 
-                                     shuffle=False,
-                                     batch_size=config.batch_size,
-                                     num_workers=config.CPU_workers,
-                                     collate_fn=training_set.collate_fn)
-        
-        validation_loader = DataLoader(Subset(dataset=validation_set, indices=range(config.batch_size * 2)),
-                                       pin_memory=True,
-                                       shuffle=False,
-                                       batch_size=config.batch_size,
-                                       num_workers=config.CPU_workers,
-                                       collate_fn=training_set.collate_fn)
-
-    else:
-        training_loader = DataLoader(dataset=training_set, 
-                                     batch_size=config.batch_size, 
-                                     shuffle=True,
-                                     pin_memory=True,
-                                     num_workers=config.CPU_workers,
-                                     collate_fn=training_set.collate_fn)
-
-        validation_loader = DataLoader(dataset=validation_set, 
-                                       batch_size=config.batch_size, 
-                                       shuffle=False,
-                                       pin_memory=True,
-                                       num_workers=config.CPU_workers,
-                                       collate_fn=training_set.collate_fn)
+    validation_loader = DataLoader(dataset=validation_set, 
+                                    batch_size=config.batch_size, 
+                                    shuffle=False,
+                                    pin_memory=True,
+                                    num_workers=config.CPU_workers,
+                                    collate_fn=training_set.collate_fn)
 
     return training_loader, validation_loader
 
@@ -250,7 +236,7 @@ def main():
 
     training_config.save_to_json(save_directory=training_config.runs_dir_path / training_config.model_name)
 
-    training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.debugging_subset)
+    training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.lr_finder)
 
     model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
 
@@ -275,7 +261,16 @@ def main():
 
     model = model.to(device="cuda")
 
-    train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
+    if args.lr_finder:
+        lr_finder = LRFinder(model=model, optimizer=optimizer, criterion=criterion, device="cuda")
+        lr_finder.range_test(train_loader=training_loader, val_loader=validation_loader, start_lr=1e-6, end_lr=1, num_iter=100)
+        ax = lr_finder.plot()
+        fig = plt.figure()
+        fig.add_axes(ax)
+        fig.savefig(training_config.runs_dir_path / "lr_finder.png")
+
+    else:
+        train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
 
 
 if __name__ == "__main__":
