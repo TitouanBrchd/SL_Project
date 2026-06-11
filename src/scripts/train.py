@@ -7,7 +7,7 @@ from matplotlib import pyplot as plt
 
 from models.tools.trainingConfig import TrainingConfig
 import torch
-from torch_lr_finder import LRFinder
+from torch_lr_finder import LRFinder, TrainDataLoaderIter, ValDataLoaderIter
 from torch.utils.data import DataLoader, Subset
 from torch.utils.tensorboard import SummaryWriter
 from models.iSLRBiLSTM import ISLRBiLSTM
@@ -15,6 +15,10 @@ from data_loading.dataset import ISLRDataset
 
 DATETIME_FORMAT = '%Y-%m-%d_%H-%M-%S'
 
+class customDataLoaderIter(TrainDataLoaderIter):
+    def inputs_labels_from_batch(self, batch_data):
+        inputs, lengths, labels = batch_data
+        return (inputs, lengths), labels
 
 def parse_arguments():
     """Parse command-line arguments for training configuration."""
@@ -90,7 +94,7 @@ def parse_arguments():
     args = arg_parser.parse_args()
     return args
 
-def create_dataloaders(config:TrainingConfig, training_subset:bool=False):
+def create_dataloaders(config:TrainingConfig):
     """Create training and validation DataLoaders. Returns (training_loader, validation_loader)."""
     # Dataset creation
     training_set =  ISLRDataset(split_file=config.training_split_file_path,
@@ -236,7 +240,7 @@ def main():
 
     training_config.save_to_json(save_directory=training_config.runs_dir_path / training_config.model_name)
 
-    training_loader, validation_loader = create_dataloaders(config=training_config, training_subset=args.lr_finder)
+    training_loader, validation_loader = create_dataloaders(config=training_config)
 
     model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
 
@@ -262,8 +266,9 @@ def main():
     model = model.to(device="cuda")
 
     if args.lr_finder:
+        custom_iter = customDataLoaderIter(data_loader=training_loader,)
         lr_finder = LRFinder(model=model, optimizer=optimizer, criterion=criterion, device="cuda")
-        lr_finder.range_test(train_loader=training_loader, val_loader=validation_loader, start_lr=1e-6, end_lr=1, num_iter=100)
+        lr_finder.range_test(train_loader=custom_iter, start_lr=1e-6, end_lr=1, num_iter=100)
         ax = lr_finder.plot()
         fig = plt.figure()
         fig.add_axes(ax)
