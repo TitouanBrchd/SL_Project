@@ -141,7 +141,7 @@ def create_dataloaders(config:TrainingConfig):
 
     return training_loader, validation_loader
 
-def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer, num_epochs:int, model_name:str, runs_dir_path:Path):
+def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:DataLoader, criterion:torch.nn.Module, optimizer:torch.optim.Optimizer, start_epoch_number:int, num_epochs:int, model_name:str, runs_dir_path:Path):
     """Train model with early stopping, logging best weights to disk."""
     writer = SummaryWriter(log_dir=runs_dir_path / model_name)
 
@@ -151,7 +151,7 @@ def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:D
     patience = 5
     patience_counter = 0
 
-    for epoch_idx in range(num_epochs):
+    for epoch_idx in range(start_epoch_number, num_epochs):
         
         avg_loss = train_one_epoch(model=model, training_loader=training_loader, criterion=criterion, optimizer=optimizer)
         
@@ -165,6 +165,7 @@ def train(model:torch.nn.Module, training_loader:DataLoader, validation_loader:D
 
         # Track best performance, and save the model's state
         if avg_vloss < best_vloss:
+            patience_counter = 0
             best_vloss = avg_vloss
             epoch_name = f'{timestamp}_{epoch_idx}'
             torch.save(model.state_dict(), runs_dir_path / model_name / f"model-state-dict_{epoch_name}")
@@ -259,6 +260,8 @@ def main():
 
     model = ISLRBiLSTM(input_size=1605, hidden_size=256, num_classes=2731, dropout_prob=training_config.dropout_prob)
 
+    model = model.to(device="cuda")
+
     # TODO : add weights in the cross-entropy to penalize more little represented words : vérifier si c'est dans train ou dans all ? Attention ce doit être un tenseur.
     criterion = torch.nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=training_config.learning_rate)
@@ -277,10 +280,13 @@ def main():
         list_optimizer_states = list(runs_model_dir_path.glob("optimizer-state-dict*"))
         last_optimizer_state = max(list_optimizer_states, key=os.path.getmtime)
 
-        model.load_state_dict(last_model_state)
-        optimizer.load_state_dict(last_optimizer_state)
+        start_epoch_num = int(last_optimizer_state.name.split('_')[-1]) + 1
 
-    model = model.to(device="cuda")
+        model.load_state_dict(torch.load(last_model_state))
+        optimizer.load_state_dict(torch.load(last_optimizer_state))
+        print(f"Resume training. Next epoch: {start_epoch_num}")
+    else:
+        start_epoch_num = 0
 
     if args.lr_finder:
         custom_train_iter = customTrainDataLoaderIter(data_loader=training_loader)
@@ -302,7 +308,7 @@ def main():
         lr_finder.reset()
         
     else:
-        train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path)
+        train(model=model, training_loader=training_loader, validation_loader=validation_loader, criterion=criterion, optimizer=optimizer, num_epochs=training_config.num_epoch, model_name=training_config.model_name, runs_dir_path=training_config.runs_dir_path, start_epoch_number=start_epoch_num)
 
 
 if __name__ == "__main__":
